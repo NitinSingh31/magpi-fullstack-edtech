@@ -37,12 +37,14 @@ import {
   GraduationCap,
   MessageSquareQuote,
   Star,
-  BarChart3
+  BarChart3,
+  Globe
 } from 'lucide-react';
 import './AdminPage.css';
 import api from '../services/api.js';
 import { useSiteMedia } from '../context/MediaContext';
 import { useSiteStats } from '../context/StatsContext';
+import { useSiteBoards, formatBoardListSentence } from '../context/BoardsContext';
 
 export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
@@ -79,6 +81,27 @@ export default function AdminPage() {
   const [statsDraft, setStatsDraft] = useState({});
   const [savingStats, setSavingStats] = useState(false);
   const [statsToast, setStatsToast] = useState(null);
+
+  // Global Boards Manager Integration
+  const {
+    boards,
+    activeBoardNames,
+    refreshBoards,
+    createBoard,
+    updateBoard,
+    deleteBoard,
+    resetBoards
+  } = useSiteBoards();
+  const [isBoardModalOpen, setIsBoardModalOpen] = useState(false);
+  const [editingBoard, setEditingBoard] = useState(null);
+  const [boardFormData, setBoardFormData] = useState({
+    name: '',
+    description: '',
+    order: 0,
+    isActive: true
+  });
+  const [savingBoard, setSavingBoard] = useState(false);
+  const [boardsToast, setBoardsToast] = useState(null);
 
   const [bookings, setBookings] = useState([]);
   const [inquiries, setInquiries] = useState([]);
@@ -200,6 +223,9 @@ export default function AdminPage() {
       }
       if (typeof refreshStats === 'function') {
         refreshStats();
+      }
+      if (typeof refreshBoards === 'function') {
+        refreshBoards();
       }
     } catch (err) {
       console.warn('Backend not reachable:', err);
@@ -698,6 +724,11 @@ export default function AdminPage() {
       statsItems.forEach(s => {
         csvContent += `"${s.key}","${s.value}","${s.label}","${s.defaultValue}","${s.defaultLabel}","${s.isCustom ? 'Custom' : 'Default'}","${s.updatedAt ? new Date(s.updatedAt).toISOString() : ''}"\n`;
       });
+    } else if (activeTab === 'boards') {
+      csvContent += "Name,Description,Order,Status\n";
+      boards.forEach(b => {
+        csvContent += `"${b.name || ''}","${(b.description || '').replace(/"/g, '""')}","${b.order || 0}","${b.isActive !== false ? 'Visible' : 'Hidden'}"\n`;
+      });
     }
 
     const encodedUri = encodeURI(csvContent);
@@ -791,6 +822,114 @@ export default function AdminPage() {
       s.description?.toLowerCase().includes(q)
     );
   });
+
+  // Filter Global Boards
+  const filteredBoards = boards.filter(b => {
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.toLowerCase();
+    return (
+      b.name?.toLowerCase().includes(q) ||
+      b.description?.toLowerCase().includes(q)
+    );
+  });
+
+  const showBoardsToast = (type, message) => {
+    setBoardsToast({ type, message });
+    setTimeout(() => setBoardsToast(null), 4000);
+  };
+
+  const handleOpenAddBoard = () => {
+    setEditingBoard(null);
+    setBoardFormData({
+      name: '',
+      description: '',
+      order: boards.length + 1,
+      isActive: true
+    });
+    setIsBoardModalOpen(true);
+  };
+
+  const handleOpenEditBoard = (board) => {
+    setEditingBoard(board);
+    setBoardFormData({
+      name: board.name || '',
+      description: board.description || '',
+      order: board.order || 1,
+      isActive: board.isActive !== false
+    });
+    setIsBoardModalOpen(true);
+  };
+
+  const handleSaveBoard = async (e) => {
+    e.preventDefault();
+    if (!boardFormData.name.trim()) {
+      alert('Please enter a board name (e.g. IB, IGCSE, AP, CBSE).');
+      return;
+    }
+
+    setSavingBoard(true);
+    try {
+      if (editingBoard) {
+        await updateBoard(editingBoard._id, {
+          name: boardFormData.name.trim(),
+          description: boardFormData.description.trim(),
+          order: Number(boardFormData.order) || 0,
+          isActive: Boolean(boardFormData.isActive)
+        });
+        showBoardsToast('success', `Board "${boardFormData.name.trim()}" updated and live on website.`);
+      } else {
+        await createBoard({
+          name: boardFormData.name.trim(),
+          description: boardFormData.description.trim(),
+          order: Number(boardFormData.order) || boards.length + 1,
+          isActive: Boolean(boardFormData.isActive)
+        });
+        showBoardsToast('success', `Board "${boardFormData.name.trim()}" added and live on website.`);
+      }
+      setIsBoardModalOpen(false);
+    } catch (err) {
+      alert('Failed to save board: ' + err.message);
+    } finally {
+      setSavingBoard(false);
+    }
+  };
+
+  const handleToggleBoardStatus = async (board) => {
+    const nextStatus = board.isActive === false;
+    try {
+      await updateBoard(board._id, { isActive: nextStatus });
+      showBoardsToast('success', `"${board.name}" is now ${nextStatus ? 'visible' : 'hidden'} on website.`);
+    } catch (err) {
+      alert('Failed to update board visibility: ' + err.message);
+    }
+  };
+
+  const handleDeleteBoard = async (board) => {
+    if (!window.confirm(`Are you sure you want to remove board "${board.name}"?`)) {
+      return;
+    }
+    try {
+      await deleteBoard(board._id);
+      showBoardsToast('success', `Removed "${board.name}" from boards.`);
+    } catch (err) {
+      alert('Failed to delete board: ' + err.message);
+    }
+  };
+
+  const handleResetBoards = async () => {
+    if (!window.confirm('Reset all boards back to the default 4 (IB, IGCSE, SABIS, A & AS Level)?')) {
+      return;
+    }
+    setSavingBoard(true);
+    try {
+      await resetBoards();
+      showBoardsToast('success', 'Boards reset to defaults.');
+    } catch (err) {
+      showBoardsToast('error', 'Failed to reset boards: ' + err.message);
+    } finally {
+      setSavingBoard(false);
+    }
+  };
 
   const showStatsToast = (type, message) => {
     setStatsToast({ type, message });
@@ -1239,6 +1378,14 @@ export default function AdminPage() {
                   <span>Site Stats</span>
                   <span className="tab-badge">{statsItems.length}</span>
                 </button>
+                <button 
+                  className={`tab-pill-btn ${activeTab === 'boards' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('boards')}
+                >
+                  <Globe size={16} />
+                  <span>Global Boards</span>
+                  <span className="tab-badge">{boards.length}</span>
+                </button>
               </div>
 
               {activeTab === 'bookings' && (
@@ -1291,7 +1438,9 @@ export default function AdminPage() {
                                 ? "Search reviews by parent name, role, quote content..."
                                 : activeTab === 'stats'
                                   ? "Search stats by label, value, or key..."
-                                  : "Search media slots by title, section, key..."
+                                  : activeTab === 'boards'
+                                    ? "Search academic boards by name or description..."
+                                    : "Search media slots by title, section, key..."
                   }
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
@@ -1316,7 +1465,9 @@ export default function AdminPage() {
                                 ? filteredTestimonials.length
                                 : activeTab === 'stats'
                                   ? filteredStats.length
-                                  : filteredMedia.length}
+                                  : activeTab === 'boards'
+                                    ? filteredBoards.length
+                                    : filteredMedia.length}
                   </strong> records
                 </div>
 
@@ -1346,6 +1497,12 @@ export default function AdminPage() {
                     className="btn-add-opening"
                   >
                     <Check size={16} /> <span>{savingStats ? 'Publishing...' : 'Save & Publish Stats'}</span>
+                  </button>
+                )}
+
+                {activeTab === 'boards' && (
+                  <button onClick={handleOpenAddBoard} className="btn-add-opening">
+                    <Plus size={16} /> <span>Add New Board</span>
                   </button>
                 )}
               </div>
@@ -2024,6 +2181,126 @@ export default function AdminPage() {
                     </div>
                   </form>
                 </div>
+              ) : activeTab === 'boards' ? (
+                /* GLOBAL BOARDS MANAGER TAB */
+                <div className="admin-media-manager-wrap">
+                  <div className="admin-media-intro-banner">
+                    <div className="media-intro-text">
+                      <h4>Self-Serve Curriculum &amp; Academic Boards Manager</h4>
+                      <p>
+                        Add, edit, reorder, or hide academic boards shown in the homepage hero
+                        (&ldquo;Personalized Online Tuitions for ...&rdquo;), curriculum highlights, and demo booking form.
+                      </p>
+                    </div>
+                    {boardsToast && (
+                      <div className={`media-inline-toast ${boardsToast.type}`}>
+                        {boardsToast.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+                        <span>{boardsToast.message}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Live Hero Preview */}
+                  <div className="admin-stats-preview-box" style={{ background: '#F8FAFC', color: '#0A2540', border: '1px solid #E2E8F0' }}>
+                    <div className="stats-preview-tag" style={{ color: '#64748B' }}>Live Hero Headline &amp; Description Preview</div>
+                    <div style={{ fontSize: '1.35rem', fontWeight: 700, color: '#0A2540', lineHeight: 1.35 }}>
+                      Personalized Online Tuitions for{' '}
+                      <span style={{ color: '#0077E6' }}>{activeBoardNames[0] || 'IB'}</span>
+                    </div>
+                    <p style={{ margin: '0.55rem 0 0', fontSize: '0.9rem', color: '#475569' }}>
+                      One-on-one and group classes across global boards like{' '}
+                      <strong style={{ color: '#0A2540' }}>{formatBoardListSentence(activeBoardNames)}</strong>
+                      —personalized to your child’s pace and passion.
+                    </p>
+                  </div>
+
+                  {filteredBoards.length === 0 ? (
+                    <div className="admin-state-view">
+                      <Globe size={36} color="#94A3B8" />
+                      <p>No academic boards found matching your search.</p>
+                      <button onClick={handleOpenAddBoard} className="btn-add-opening" style={{ marginTop: '0.75rem' }}>
+                        <Plus size={16} /> <span>Add First Board</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="lead-cards-deck">
+                      {filteredBoards.map((board) => (
+                        <div key={board._id} className="admin-lead-row-card">
+                          <div className="lead-row-header">
+                            <div className="lead-row-user">
+                              <div className="lead-user-avatar" style={{ background: '#EFF6FF', color: '#0072CE' }}>
+                                <Globe size={18} />
+                              </div>
+                              <div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                  <span className="lead-user-name">{board.name}</span>
+                                  <span className={`lead-ref-pill ${board.isActive !== false ? 'active-pill' : 'paused-pill'}`}>
+                                    {board.isActive !== false ? '● Visible on Website' : '○ Hidden'}
+                                  </span>
+                                  {board.order !== undefined && (
+                                    <span className="lead-date-stamp" style={{ marginLeft: 0 }}>
+                                      Order #{board.order}
+                                    </span>
+                                  )}
+                                </div>
+                                {board.description && (
+                                  <span style={{ fontSize: '0.85rem', color: '#64748B', display: 'block', marginTop: '0.15rem' }}>
+                                    {board.description}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="job-card-actions">
+                              <button
+                                onClick={() => handleToggleBoardStatus(board)}
+                                className={`btn-action-icon ${board.isActive !== false ? 'btn-active' : 'btn-paused'}`}
+                                title={board.isActive !== false ? 'Hide from public site' : 'Make visible on public site'}
+                              >
+                                {board.isActive !== false ? <Eye size={15} /> : <EyeOff size={15} />}
+                              </button>
+                              <button
+                                onClick={() => handleOpenEditBoard(board)}
+                                className="btn-action-icon btn-edit"
+                                title="Edit Board"
+                              >
+                                <Edit2 size={15} />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteBoard(board)}
+                                className="btn-action-icon btn-delete"
+                                title="Delete Board"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="admin-stats-footer-actions">
+                    <button
+                      type="button"
+                      onClick={handleResetBoards}
+                      disabled={savingBoard}
+                      className="btn-media-reset"
+                    >
+                      <RotateCcw size={14} />
+                      <span>Reset to Default Boards</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleOpenAddBoard}
+                      className="btn-add-opening"
+                    >
+                      <Plus size={16} />
+                      <span>Add New Board</span>
+                    </button>
+                  </div>
+                </div>
               ) : (
                 /* PARENT REVIEWS / TESTIMONIALS TAB */
                 filteredTestimonials.length === 0 ? (
@@ -2472,6 +2749,97 @@ export default function AdminPage() {
                 >
                   {savingTestimonial ? <RefreshCw size={16} className="spinning-icon" /> : <Sparkles size={16} />}
                   <span>{editingTestimonial ? 'Update Review' : 'Save Review'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Global Board Add / Edit Modal */}
+      {isBoardModalOpen && (
+        <div className="career-modal-backdrop" onClick={() => setIsBoardModalOpen(false)}>
+          <div className="career-modal-dialog" onClick={e => e.stopPropagation()}>
+            <div className="career-modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                <Globe size={20} color="#0072CE" />
+                <h3>{editingBoard ? 'Edit Academic Board' : 'Add New Academic Board'}</h3>
+              </div>
+              <button
+                onClick={() => setIsBoardModalOpen(false)}
+                className="career-modal-close-btn"
+                aria-label="Close modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveBoard} className="career-form-grid">
+              <div className="form-group">
+                <label>Board Name *</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={60}
+                  placeholder="e.g. IB, IGCSE, SABIS, AP, CBSE, OSSD"
+                  value={boardFormData.name}
+                  onChange={e => setBoardFormData({ ...boardFormData, name: e.target.value })}
+                />
+                <span style={{ fontSize: '0.74rem', color: '#94A3B8' }}>
+                  Appears in the Hero headline rotator and global boards list.
+                </span>
+              </div>
+
+              <div className="form-group">
+                <label>Short Description (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. International Baccalaureate (PYP, MYP & DP)"
+                  value={boardFormData.description}
+                  onChange={e => setBoardFormData({ ...boardFormData, description: e.target.value })}
+                />
+              </div>
+
+              <div className="career-form-row">
+                <div className="form-group">
+                  <label>Display Priority Order</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="99"
+                    value={boardFormData.order}
+                    onChange={e => setBoardFormData({ ...boardFormData, order: parseInt(e.target.value, 10) || 0 })}
+                  />
+                  <span style={{ fontSize: '0.74rem', color: '#94A3B8' }}>1 appears first in rotation</span>
+                </div>
+
+                <div className="form-group">
+                  <label>Website Visibility</label>
+                  <select
+                    value={boardFormData.isActive ? 'active' : 'hidden'}
+                    onChange={e => setBoardFormData({ ...boardFormData, isActive: e.target.value === 'active' })}
+                  >
+                    <option value="active">Active (Visible on Website)</option>
+                    <option value="hidden">Hidden / Draft</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="career-modal-actions">
+                <button
+                  type="button"
+                  onClick={() => setIsBoardModalOpen(false)}
+                  className="btn-modal-cancel"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-modal-save"
+                  disabled={savingBoard}
+                >
+                  {savingBoard ? <RefreshCw size={16} className="spinning-icon" /> : <Sparkles size={16} />}
+                  <span>{editingBoard ? 'Update Board' : 'Save Board'}</span>
                 </button>
               </div>
             </form>

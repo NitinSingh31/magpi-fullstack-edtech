@@ -19,8 +19,14 @@ import {
 } from 'lucide-react';
 import './DemoModal.css';
 import api from '../services/api.js';
+import { useSiteBoards } from '../context/BoardsContext';
 
 export default function DemoModal({ isOpen, onClose, initialCourse = '' }) {
+  const { activeBoardNames } = useSiteBoards();
+  const customBoardOptions = activeBoardNames.filter(name => {
+    const lower = name.toLowerCase();
+    return !['ib', 'igcse', 'a & as level', 'as & a-levels'].includes(lower);
+  });
   // Tomorrow's date in YYYY-MM-DD
   const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split('T')[0];
   const todayStr = new Date().toISOString().split('T')[0];
@@ -202,6 +208,9 @@ export default function DemoModal({ isOpen, onClose, initialCourse = '' }) {
                     <option value="Cambridge IGCSE">Cambridge IGCSE / GCSE</option>
                     <option value="IB MYP / DP">IB MYP / Diploma (DP)</option>
                     <option value="AS / A-Levels">AS & A-Levels</option>
+                    {customBoardOptions.map((boardName) => (
+                      <option key={boardName} value={boardName}>{boardName}</option>
+                    ))}
                     <option value="US Common Core / AP">US Board / AP Prep</option>
                     <option value="STEAM & AI Coding">STEAM, Python & AI Coding</option>
                     <option value="Global Languages">Global Languages (French/Spanish/German)</option>

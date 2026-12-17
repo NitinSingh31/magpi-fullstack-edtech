@@ -8,8 +8,9 @@ import {
   BookMarked 
 } from 'lucide-react';
 import './WhatWeOffer.css';
+import { useSiteBoards } from '../context/BoardsContext';
 
-const OFFERS = [
+const BASE_OFFERS = [
   {
     icon: <Users size={32} />,
     title: 'Live 1-on-1 and Group Sessions with Expert Tutors'
@@ -29,14 +30,19 @@ const OFFERS = [
   {
     icon: <BadgeDollarSign size={32} />,
     title: 'Affordable Pricing for Premium Quality Tutoring'
-  },
-  {
-    icon: <BookMarked size={32} />,
-    title: 'Curriculum Support: IGCSE, IB, SABIS, AS & A Levels'
   }
 ];
 
 export default function WhatWeOffer() {
+  const { activeBoardNames } = useSiteBoards();
+  const offers = [
+    ...BASE_OFFERS,
+    {
+      icon: <BookMarked size={32} />,
+      title: `Curriculum Support: ${activeBoardNames.join(', ')}`
+    }
+  ];
+
   return (
     <section className="what-we-offer-section" id="offerings">
       <div className="container">
@@ -48,7 +54,7 @@ export default function WhatWeOffer() {
         </div>
 
         <div className="offers-grid">
-          {OFFERS.map((item, idx) => (
+          {offers.map((item, idx) => (
             <div key={idx} className="offer-card">
               <div className="offer-icon-circle">
                 {item.icon}

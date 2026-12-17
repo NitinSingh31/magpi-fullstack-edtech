@@ -19,9 +19,11 @@ import './PagesCommon.css';
 import './OnlineTuitionPage.css';
 import FacultyShowcase from '../components/FacultyShowcase';
 import TuitionCalculator from '../components/TuitionCalculator';
+import { useSiteBoards, formatBoardListAmpersand } from '../context/BoardsContext';
 
 export default function OnlineTuitionPage({ onOpenDemo }) {
   const [selectedBoard, setSelectedBoard] = useState('all');
+  const { activeBoardNames } = useSiteBoards();
 
   const boards = [
     {
@@ -172,7 +174,7 @@ export default function OnlineTuitionPage({ onOpenDemo }) {
             <GraduationCap size={14} /> 1-on-1 Global Academic Tuition
           </div>
           <h1 className="page-hero-title">
-            Personalized Online Tuitions for <span className="text-highlight">IB, IGCSE, SABIS & A-Levels</span>
+            Personalized Online Tuitions for <span className="text-highlight">{formatBoardListAmpersand(activeBoardNames)}</span>
           </h1>
           <p className="page-hero-desc">
             One-on-one and small micro-batch classes tailored to your child’s target board, syllabus specifications, and learning pace. Taught by certified examiners and senior educators from across the globe.

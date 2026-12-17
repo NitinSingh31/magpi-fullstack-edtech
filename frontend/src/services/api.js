@@ -330,6 +330,52 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(key ? { key } : {})
     });
+  },
+
+  /**
+   * Retrieve global academic boards (optional { activeOnly: true })
+   */
+  async getBoards(params = {}) {
+    const query = params.activeOnly ? '?activeOnly=true' : '';
+    return request(`/boards${query}`);
+  },
+
+  /**
+   * Create a new academic board (Admin)
+   */
+  async createBoard(boardData) {
+    return request('/boards', {
+      method: 'POST',
+      body: JSON.stringify(boardData)
+    });
+  },
+
+  /**
+   * Update an existing academic board (Admin)
+   */
+  async updateBoard(id, updateData) {
+    return request(`/boards/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updateData)
+    });
+  },
+
+  /**
+   * Delete an academic board (Admin)
+   */
+  async deleteBoard(id) {
+    return request(`/boards/${id}`, {
+      method: 'DELETE'
+    });
+  },
+
+  /**
+   * Reset global academic boards back to defaults (Admin)
+   */
+  async resetBoards() {
+    return request('/boards/reset', {
+      method: 'POST'
+    });
   }
 };
 

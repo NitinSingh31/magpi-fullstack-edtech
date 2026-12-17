@@ -9,6 +9,7 @@ import mediaRoutes from './mediaRoutes.js';
 import leadershipRoutes from './leadershipRoutes.js';
 import testimonialRoutes from './testimonialRoutes.js';
 import statsRoutes from './statsRoutes.js';
+import boardRoutes from './boardRoutes.js';
 
 const router = Router();
 
@@ -23,5 +24,6 @@ router.use('/media', mediaRoutes);
 router.use('/leadership', leadershipRoutes);
 router.use('/testimonials', testimonialRoutes);
 router.use('/stats', statsRoutes);
+router.use('/boards', boardRoutes);
 
 export default router;

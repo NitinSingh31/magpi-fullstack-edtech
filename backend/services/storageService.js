@@ -8,6 +8,7 @@ import { FacultyApplication } from '../models/FacultyApplication.js';
 import { AdminCredential } from '../models/AdminCredential.js';
 import { SiteMedia } from '../models/SiteMedia.js';
 import { SiteStat } from '../models/SiteStat.js';
+import { Board } from '../models/Board.js';
 import { Leadership } from '../models/Leadership.js';
 import { Testimonial } from '../models/Testimonial.js';
 import { isDatabaseConnected } from '../config/db.js';
@@ -23,6 +24,7 @@ const APPLICATIONS_FILE = path.join(DATA_DIR, 'applications.json');
 const ADMIN_FILE = path.join(DATA_DIR, 'admin.json');
 const MEDIA_FILE = path.join(DATA_DIR, 'media.json');
 const STATS_FILE = path.join(DATA_DIR, 'stats.json');
+const BOARDS_FILE = path.join(DATA_DIR, 'boards.json');
 const LEADERSHIP_FILE = path.join(DATA_DIR, 'leadership.json');
 const TESTIMONIALS_FILE = path.join(DATA_DIR, 'testimonials.json');
 
@@ -126,6 +128,33 @@ export const DEFAULT_SITE_STATS = [
     defaultLabel: 'Total Courses',
     description: 'Total courses/programs counter displayed on the homepage stats bar.',
     order: 3
+  }
+];
+
+export const DEFAULT_BOARDS = [
+  {
+    name: 'IB',
+    description: 'International Baccalaureate (PYP, MYP & DP)',
+    order: 1,
+    isActive: true
+  },
+  {
+    name: 'IGCSE',
+    description: 'Cambridge IGCSE & O-Level',
+    order: 2,
+    isActive: true
+  },
+  {
+    name: 'SABIS',
+    description: 'SABIS Educational System',
+    order: 3,
+    isActive: true
+  },
+  {
+    name: 'A & AS Level',
+    description: 'Cambridge & Edexcel AS / A-Level',
+    order: 4,
+    isActive: true
   }
 ];
 
@@ -1005,6 +1034,109 @@ export const storageService = {
         return { _id: id };
       }
       return null;
+    }
+  },
+
+  // --- Global Academic Boards ---
+  async getBoards({ activeOnly = false } = {}) {
+    if (isDatabaseConnected()) {
+      const count = await Board.countDocuments();
+      if (count === 0) {
+        await Board.insertMany(DEFAULT_BOARDS);
+      }
+      const query = activeOnly ? { isActive: true } : {};
+      return await Board.find(query).sort({ order: 1, createdAt: 1 }).lean();
+    } else {
+      let list = readLocal(BOARDS_FILE);
+      if (!list || list.length === 0) {
+        list = DEFAULT_BOARDS.map((b, i) => ({
+          _id: 'brd_' + (Date.now() + i),
+          ...b,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        }));
+        writeLocal(BOARDS_FILE, list);
+      }
+      const filtered = activeOnly ? list.filter(item => item.isActive !== false) : list;
+      return filtered.sort((a, b) => (a.order || 0) - (b.order || 0));
+    }
+  },
+
+  async createBoard(payload) {
+    if (isDatabaseConnected()) {
+      const doc = new Board({
+        ...payload,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+      return await doc.save();
+    } else {
+      const list = readLocal(BOARDS_FILE);
+      const newEntry = {
+        _id: 'brd_' + Date.now(),
+        ...payload,
+        isActive: payload.isActive !== undefined ? Boolean(payload.isActive) : true,
+        order: payload.order !== undefined ? Number(payload.order) : list.length + 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      list.push(newEntry);
+      writeLocal(BOARDS_FILE, list);
+      return newEntry;
+    }
+  },
+
+  async updateBoard(id, updateData) {
+    if (isDatabaseConnected() && !id.startsWith('brd_')) {
+      return await Board.findByIdAndUpdate(
+        id,
+        { $set: { ...updateData, updatedAt: new Date() } },
+        { new: true }
+      ).lean();
+    } else {
+      const list = readLocal(BOARDS_FILE);
+      const idx = list.findIndex(b => b._id === id);
+      if (idx !== -1) {
+        list[idx] = {
+          ...list[idx],
+          ...updateData,
+          updatedAt: new Date().toISOString()
+        };
+        writeLocal(BOARDS_FILE, list);
+        return list[idx];
+      }
+      return null;
+    }
+  },
+
+  async deleteBoard(id) {
+    if (isDatabaseConnected() && !id.startsWith('brd_')) {
+      return await Board.findByIdAndDelete(id).lean();
+    } else {
+      let list = readLocal(BOARDS_FILE);
+      const exists = list.some(b => b._id === id);
+      if (exists) {
+        list = list.filter(b => b._id !== id);
+        writeLocal(BOARDS_FILE, list);
+        return { _id: id };
+      }
+      return null;
+    }
+  },
+
+  async resetBoards() {
+    if (isDatabaseConnected()) {
+      await Board.deleteMany({});
+      return await Board.insertMany(DEFAULT_BOARDS);
+    } else {
+      const list = DEFAULT_BOARDS.map((b, i) => ({
+        _id: 'brd_' + (Date.now() + i),
+        ...b,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      }));
+      writeLocal(BOARDS_FILE, list);
+      return list;
     }
   }
 };

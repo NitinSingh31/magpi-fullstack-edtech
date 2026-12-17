@@ -20,6 +20,7 @@ import ContactPage from './pages/ContactPage';
 import AdminPage from './pages/AdminPage';
 import { MediaProvider } from './context/MediaContext';
 import { StatsProvider } from './context/StatsContext';
+import { BoardsProvider } from './context/BoardsContext';
 
 function AppContent() {
   const [isDemoOpen, setIsDemoOpen] = useState(false);
@@ -93,8 +94,10 @@ export default function App() {
     <BrowserRouter>
       <MediaProvider>
         <StatsProvider>
-          <ScrollToTop />
-          <AppContent />
+          <BoardsProvider>
+            <ScrollToTop />
+            <AppContent />
+          </BoardsProvider>
         </StatsProvider>
       </MediaProvider>
     </BrowserRouter>

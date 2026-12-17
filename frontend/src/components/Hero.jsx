@@ -2,11 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { ThumbsUp } from 'lucide-react';
 import './Hero.css';
 import { useSiteMedia } from '../context/MediaContext';
+import { useSiteBoards, formatBoardListSentence } from '../context/BoardsContext';
 
 export default function Hero({ onOpenDemo }) {
   const { getMedia } = useSiteMedia();
-  const boards = ['IB', 'IGCSE', 'SABIS', 'A & AS Level'];
+  const { activeBoardNames } = useSiteBoards();
+  const boards = activeBoardNames.length > 0 ? activeBoardNames : ['IB', 'IGCSE', 'SABIS', 'A & AS Level'];
   const [currentBoardIndex, setCurrentBoardIndex] = useState(0);
+
+  useEffect(() => {
+    setCurrentBoardIndex(0);
+  }, [boards.length]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -14,6 +20,9 @@ export default function Hero({ onOpenDemo }) {
     }, 2400);
     return () => clearInterval(interval);
   }, [boards.length]);
+
+  const activeBoard = boards[currentBoardIndex % boards.length];
+  const boardsDescriptionText = formatBoardListSentence(boards);
 
   return (
     <section className="psittacus-hero" id="home">
@@ -23,11 +32,11 @@ export default function Hero({ onOpenDemo }) {
           <h1 className="hero-heading">
             Personalized Online <br />
             Tuitions for <br />
-            <span className="hero-board-rotator">{boards[currentBoardIndex]}</span>
+            <span key={activeBoard} className="hero-board-rotator">{activeBoard}</span>
           </h1>
 
           <p className="hero-description">
-            One-on-one and group classes across global boards like IGCSE, IB, A & AS Level, and SABIS—personalized to your child’s pace and passion.
+            One-on-one and group classes across global boards like {boardsDescriptionText}—personalized to your child’s pace and passion.
           </p>
 
           <div className="hero-actions">
@@ -46,7 +55,7 @@ export default function Hero({ onOpenDemo }) {
           <div className="hero-image-wrapper">
             <img 
               src={getMedia('home_hero', '/assets/psittacus/hero-students.jpg')} 
-              alt="Personalized Online Tuitions for IB IGCSE SABIS" 
+              alt={`Personalized Online Tuitions for ${boards.join(' ')}`} 
               className="hero-students-img"
             />
           </div>
