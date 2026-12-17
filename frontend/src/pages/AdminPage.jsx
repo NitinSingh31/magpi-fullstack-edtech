@@ -2903,7 +2903,7 @@ export default function AdminPage() {
                   <img 
                     src={leaderFormData.image || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'} 
                     alt="Preview" 
-                    style={{ width: '60px', height: '60px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #0072CE' }} 
+                    style={{ width: '84px', height: '84px', borderRadius: '12px', objectFit: 'contain', background: '#F8FAFC', border: '2px solid #0072CE' }} 
                   />
                   <div style={{ flex: 1, minWidth: '220px' }}>
                     <label style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.5rem', background: '#0F172A', color: '#fff', padding: '0.5rem 1rem', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 600 }}>

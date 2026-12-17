@@ -220,65 +220,73 @@
   color: var(--navy-600);
 }
 
-/* Faculty Grid */
-.faculty-grid {
+/* Academic Leadership Grid (scoped to avoid colliding with FacultyShowcase.css) */
+.about-leadership-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(260px, 340px));
+  justify-content: center;
   gap: 2rem;
 }
 
-.faculty-card {
+.about-leader-card {
   background: #FFFFFF;
   border: 1px solid var(--slate-200);
   border-radius: 22px;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
   transition: all var(--transition-normal);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.02);
 }
 
-.faculty-card:hover {
+.about-leader-card:hover {
   transform: translateY(-6px);
   border-color: rgba(0, 114, 206, 0.35);
   box-shadow: var(--shadow-xl);
 }
 
-.faculty-img-wrapper {
-  height: 240px;
+.about-leader-img-wrapper {
+  height: 280px;
   width: 100%;
+  background: linear-gradient(180deg, #F8FAFC 0%, #EFF6FF 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
   position: relative;
 }
 
-.faculty-img {
+.about-leader-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  display: block;
   transition: transform var(--transition-smooth);
 }
 
-.faculty-card:hover .faculty-img {
-  transform: scale(1.05);
+.about-leader-card:hover .about-leader-img {
+  transform: scale(1.03);
 }
 
-.faculty-info {
+.about-leader-info {
   padding: 1.5rem;
 }
 
-.faculty-info h4 {
+.about-leader-info h4 {
   font-size: 1.2rem;
   font-weight: 700;
   color: var(--navy-900);
   margin-bottom: 0.35rem;
 }
 
-.faculty-role {
+.about-leader-role {
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--primary);
   margin-bottom: 0.5rem;
 }
 
-.faculty-creds {
+.about-leader-creds {
   font-size: 0.8125rem;
   color: var(--slate-500);
   margin-bottom: 0.85rem;
@@ -286,12 +294,12 @@
   border-bottom: 1px solid var(--slate-200);
 }
 
-.faculty-subjects {
+.about-leader-subjects {
   font-size: 0.825rem;
   color: var(--navy-700);
 }
 
-.faculty-subjects strong {
+.about-leader-subjects strong {
   color: var(--navy-900);
 }
 

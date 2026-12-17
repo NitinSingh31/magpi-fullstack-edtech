@@ -340,17 +340,17 @@ export default function AboutPage({ onOpenDemo }) {
             </p>
           </div>
 
-          <div className="faculty-grid">
+          <div className="about-leadership-grid">
             {facultyMembers.map((fac, idx) => (
-              <div key={idx} className="faculty-card">
-                <div className="faculty-img-wrapper">
-                  <img src={fac.image} alt={fac.name} className="faculty-img" />
+              <div key={fac._id || idx} className="about-leader-card">
+                <div className="about-leader-img-wrapper">
+                  <img src={fac.image} alt={fac.name} className="about-leader-img" />
                 </div>
-                <div className="faculty-info">
+                <div className="about-leader-info">
                   <h4>{fac.name}</h4>
-                  <div className="faculty-role">{fac.role}</div>
-                  <div className="faculty-creds">{fac.credentials}</div>
-                  <div className="faculty-subjects">
+                  <div className="about-leader-role">{fac.role}</div>
+                  <div className="about-leader-creds">{fac.credentials}</div>
+                  <div className="about-leader-subjects">
                     <strong>Specializes in:</strong> {fac.subjects}
                   </div>
                 </div>
