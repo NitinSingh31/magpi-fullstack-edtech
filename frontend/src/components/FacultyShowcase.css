@@ -94,6 +94,7 @@
   height: 72px;
   border-radius: 50%;
   object-fit: cover;
+  object-position: center 15%;
   border: 2px solid var(--primary);
   box-shadow: 0 4px 12px rgba(0, 114, 206, 0.2);
 }

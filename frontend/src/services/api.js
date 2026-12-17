@@ -422,6 +422,52 @@ export const api = {
     return request('/countries/reset', {
       method: 'POST'
     });
+  },
+
+  /**
+   * Retrieve faculty showcase members (optional { activeOnly: true })
+   */
+  async getFaculty(params = {}) {
+    const query = params.activeOnly ? '?activeOnly=true' : '';
+    return request(`/faculty${query}`);
+  },
+
+  /**
+   * Create a new faculty member (Admin)
+   */
+  async createFaculty(facultyData) {
+    return request('/faculty', {
+      method: 'POST',
+      body: JSON.stringify(facultyData)
+    });
+  },
+
+  /**
+   * Update an existing faculty member (Admin)
+   */
+  async updateFaculty(id, updateData) {
+    return request(`/faculty/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updateData)
+    });
+  },
+
+  /**
+   * Delete a faculty member (Admin)
+   */
+  async deleteFaculty(id) {
+    return request(`/faculty/${id}`, {
+      method: 'DELETE'
+    });
+  },
+
+  /**
+   * Reset faculty showcase back to defaults (Admin)
+   */
+  async resetFaculty() {
+    return request('/faculty/reset', {
+      method: 'POST'
+    });
   }
 };
 

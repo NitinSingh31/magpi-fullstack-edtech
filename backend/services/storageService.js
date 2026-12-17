@@ -10,6 +10,7 @@ import { SiteMedia } from '../models/SiteMedia.js';
 import { SiteStat } from '../models/SiteStat.js';
 import { Board } from '../models/Board.js';
 import { Country } from '../models/Country.js';
+import { Faculty } from '../models/Faculty.js';
 import { Leadership } from '../models/Leadership.js';
 import { Testimonial } from '../models/Testimonial.js';
 import { isDatabaseConnected } from '../config/db.js';
@@ -27,6 +28,7 @@ const MEDIA_FILE = path.join(DATA_DIR, 'media.json');
 const STATS_FILE = path.join(DATA_DIR, 'stats.json');
 const BOARDS_FILE = path.join(DATA_DIR, 'boards.json');
 const COUNTRIES_FILE = path.join(DATA_DIR, 'countries.json');
+const FACULTY_FILE = path.join(DATA_DIR, 'faculty.json');
 const LEADERSHIP_FILE = path.join(DATA_DIR, 'leadership.json');
 const TESTIMONIALS_FILE = path.join(DATA_DIR, 'testimonials.json');
 
@@ -173,6 +175,99 @@ export const DEFAULT_COUNTRIES = [
   { name: 'New Zealand', code: 'NZ', flag: '/assets/psittacus/flag-nz.png', order: 10, isActive: true },
   { name: 'Saudi Arabia', code: 'SA', flag: '/assets/psittacus/flag-saudi.png', order: 11, isActive: true },
   { name: 'South Africa', code: 'ZA', flag: '/assets/psittacus/flag-southafrica.png', order: 12, isActive: true }
+];
+
+export const DEFAULT_FACULTY = [
+  {
+    name: 'Dr. Jonathan Vance',
+    category: 'stem',
+    role: 'Cambridge IGCSE & A-Level Lead Examiner',
+    degree: 'PhD in Applied Mathematics, Cambridge University',
+    rating: 4.99,
+    reviews: 148,
+    hours: '1,850+ hrs',
+    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
+    tags: ['Cambridge IGCSE', 'A-Level Math', 'Further Math', 'Physics'],
+    reviewSnippet: 'Helped my daughter jump from a C to an A* in Cambridge IGCSE Extended Math in under 4 months.',
+    parent: 'Mrs. Al-Mansoor (Dubai, UAE)',
+    order: 1,
+    isActive: true
+  },
+  {
+    name: 'Elena Rostova',
+    category: 'ib',
+    role: 'Senior IB Diploma (DP) Examiner',
+    degree: 'MSc Imperial College London • 45/45 IB Alum',
+    rating: 4.98,
+    reviews: 124,
+    hours: '1,420+ hrs',
+    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80',
+    tags: ['IB DP Physics HL/SL', 'IB Math AA', 'Internal Assessment (IA)'],
+    reviewSnippet: 'Elena knows the IB mark scheme inside out. Her guidance on the Physics IA was worth gold.',
+    parent: 'Marcus Thorne (Singapore)',
+    order: 2,
+    isActive: true
+  },
+  {
+    name: 'Priya Sharma',
+    category: 'coding',
+    role: 'AI & Computational Thinking Lead',
+    degree: 'BTech Computer Science • Stanford AI Fellow',
+    rating: 4.97,
+    reviews: 96,
+    hours: '1,100+ hrs',
+    avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=400&q=80',
+    tags: ['Python for Kids', 'AI & Machine Learning', 'USACO Coding'],
+    reviewSnippet: 'My 12-year old went from Scratch to building a functional Python game with Priya. Exceptional mentor.',
+    parent: 'Sarah J. (London, UK)',
+    order: 3,
+    isActive: true
+  },
+  {
+    name: 'Marcus Chen',
+    category: 'stem',
+    role: 'AP Calculus & SAT Master Mentor',
+    degree: 'BSc Princeton University • 800/800 SAT Math',
+    rating: 4.98,
+    reviews: 112,
+    hours: '1,350+ hrs',
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
+    tags: ['AP Calculus BC', 'SAT Math 800', 'College Algebra'],
+    reviewSnippet: 'Scored a 5 on AP Calculus BC thanks to Marcus. He makes high-level calculus completely intuitive.',
+    parent: 'David K. (San Jose, USA)',
+    order: 4,
+    isActive: true
+  },
+  {
+    name: 'Madame Sophie Laurent',
+    category: 'languages',
+    role: 'Native DELF/DALF French Examiner',
+    degree: 'Sorbonne Université, Paris • Native French & Spanish',
+    rating: 4.99,
+    reviews: 88,
+    hours: '1,200+ hrs',
+    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80',
+    tags: ['DELF / DALF A1-B2', 'IGCSE French', 'Conversational Spanish'],
+    reviewSnippet: 'Sophie took away my fear of oral French exams. I received full marks on my IGCSE speaking test!',
+    parent: 'Tara N. (Doha, Qatar)',
+    order: 5,
+    isActive: true
+  },
+  {
+    name: 'Dr. Tariq Al-Sayed',
+    category: 'ib',
+    role: 'IB Chemistry & Biology Specialist',
+    degree: 'MD & Postgrad Oxford University',
+    rating: 4.98,
+    reviews: 104,
+    hours: '1,600+ hrs',
+    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80',
+    tags: ['IB Chemistry HL', 'AP Biology', 'Medical School Prep'],
+    reviewSnippet: 'Tariq bridges theoretical chemistry with clinical applications. Brilliant teacher.',
+    parent: 'Kareem H. (Riyadh, KSA)',
+    order: 6,
+    isActive: true
+  }
 ];
 
 export const DEFAULT_LEADERSHIP = [
@@ -1256,6 +1351,109 @@ export const storageService = {
         updatedAt: new Date().toISOString()
       }));
       writeLocal(COUNTRIES_FILE, list);
+      return list;
+    }
+  },
+
+  // --- Faculty Showcase (Board Examiners & Masters) ---
+  async getFaculty({ activeOnly = false } = {}) {
+    if (isDatabaseConnected()) {
+      const count = await Faculty.countDocuments();
+      if (count === 0) {
+        await Faculty.insertMany(DEFAULT_FACULTY);
+      }
+      const query = activeOnly ? { isActive: true } : {};
+      return await Faculty.find(query).sort({ order: 1, createdAt: 1 }).lean();
+    } else {
+      let list = readLocal(FACULTY_FILE);
+      if (!list || list.length === 0) {
+        list = DEFAULT_FACULTY.map((f, i) => ({
+          _id: 'fac_' + (Date.now() + i),
+          ...f,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        }));
+        writeLocal(FACULTY_FILE, list);
+      }
+      const filtered = activeOnly ? list.filter(item => item.isActive !== false) : list;
+      return filtered.sort((a, b) => (a.order || 0) - (b.order || 0));
+    }
+  },
+
+  async createFaculty(payload) {
+    if (isDatabaseConnected()) {
+      const doc = new Faculty({
+        ...payload,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+      return await doc.save();
+    } else {
+      const list = readLocal(FACULTY_FILE);
+      const newEntry = {
+        _id: 'fac_' + Date.now(),
+        ...payload,
+        isActive: payload.isActive !== undefined ? Boolean(payload.isActive) : true,
+        order: payload.order !== undefined ? Number(payload.order) : list.length + 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      list.push(newEntry);
+      writeLocal(FACULTY_FILE, list);
+      return newEntry;
+    }
+  },
+
+  async updateFaculty(id, updateData) {
+    if (isDatabaseConnected() && !id.startsWith('fac_')) {
+      return await Faculty.findByIdAndUpdate(
+        id,
+        { $set: { ...updateData, updatedAt: new Date() } },
+        { new: true }
+      ).lean();
+    } else {
+      const list = readLocal(FACULTY_FILE);
+      const idx = list.findIndex(f => f._id === id);
+      if (idx !== -1) {
+        list[idx] = {
+          ...list[idx],
+          ...updateData,
+          updatedAt: new Date().toISOString()
+        };
+        writeLocal(FACULTY_FILE, list);
+        return list[idx];
+      }
+      return null;
+    }
+  },
+
+  async deleteFaculty(id) {
+    if (isDatabaseConnected() && !id.startsWith('fac_')) {
+      return await Faculty.findByIdAndDelete(id).lean();
+    } else {
+      let list = readLocal(FACULTY_FILE);
+      const exists = list.some(f => f._id === id);
+      if (exists) {
+        list = list.filter(f => f._id !== id);
+        writeLocal(FACULTY_FILE, list);
+        return { _id: id };
+      }
+      return null;
+    }
+  },
+
+  async resetFaculty() {
+    if (isDatabaseConnected()) {
+      await Faculty.deleteMany({});
+      return await Faculty.insertMany(DEFAULT_FACULTY);
+    } else {
+      const list = DEFAULT_FACULTY.map((f, i) => ({
+        _id: 'fac_' + (Date.now() + i),
+        ...f,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      }));
+      writeLocal(FACULTY_FILE, list);
       return list;
     }
   }

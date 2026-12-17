@@ -38,7 +38,8 @@ import {
   MessageSquareQuote,
   Star,
   BarChart3,
-  Globe
+  Globe,
+  Award
 } from 'lucide-react';
 import './AdminPage.css';
 import api from '../services/api.js';
@@ -132,8 +133,31 @@ export default function AdminPage() {
   const [careers, setCareers] = useState([]);
   const [applications, setApplications] = useState([]);
   const [leadership, setLeadership] = useState([]);
+  const [faculty, setFaculty] = useState([]);
   const [testimonials, setTestimonials] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  // Board Examiners (Faculty Showcase) Modal State
+  const [isFacultyModalOpen, setIsFacultyModalOpen] = useState(false);
+  const [editingFaculty, setEditingFaculty] = useState(null);
+  const [facultyFormData, setFacultyFormData] = useState({
+    name: '',
+    category: 'stem',
+    role: '',
+    degree: '',
+    rating: 4.98,
+    reviews: 80,
+    hours: '1,200+ hrs',
+    avatar: '',
+    tags: '',
+    reviewSnippet: '',
+    parent: '',
+    order: 0,
+    isActive: true
+  });
+  const [savingFaculty, setSavingFaculty] = useState(false);
+  const [uploadingFacultyImg, setUploadingFacultyImg] = useState(false);
+  const [facultyToast, setFacultyToast] = useState(null);
 
   // Career Modal State
   const [isJobModalOpen, setIsJobModalOpen] = useState(false);
@@ -208,13 +232,14 @@ export default function AdminPage() {
 
     setLoading(true);
     try {
-      const [bookingsRes, inquiriesRes, careersRes, applicationsRes, leadershipRes, testimonialsRes] = await Promise.allSettled([
+      const [bookingsRes, inquiriesRes, careersRes, applicationsRes, leadershipRes, testimonialsRes, facultyRes] = await Promise.allSettled([
         api.getBookings(),
         api.getInquiries(),
         api.getCareerOpenings(),
         api.getFacultyApplications(),
         api.getLeadership(),
-        api.getTestimonials()
+        api.getTestimonials(),
+        api.getFaculty()
       ]);
 
       if (bookingsRes.status === 'fulfilled' && bookingsRes.value?.success) {
@@ -239,6 +264,10 @@ export default function AdminPage() {
 
       if (testimonialsRes.status === 'fulfilled' && testimonialsRes.value?.success) {
         setTestimonials(testimonialsRes.value.data || []);
+      }
+
+      if (facultyRes.status === 'fulfilled' && facultyRes.value?.success) {
+        setFaculty(facultyRes.value.data || []);
       }
 
       // Refresh dynamic media & site stats
@@ -761,6 +790,11 @@ export default function AdminPage() {
       countries.forEach(c => {
         csvContent += `"${c.name || ''}","${c.code || ''}","${resolveCountryFlagUrl(c)}","${c.order || 0}","${c.isActive !== false ? 'Visible' : 'Hidden'}"\n`;
       });
+    } else if (activeTab === 'faculty') {
+      csvContent += "Name,Category,Role,Degree,Rating,Reviews,Hours,Subjects,Order,Status\n";
+      faculty.forEach(f => {
+        csvContent += `"${f.name || ''}","${f.category || ''}","${f.role || ''}","${(f.degree || '').replace(/"/g, '""')}","${f.rating || 4.98}","${f.reviews || 0}","${f.hours || ''}","${(Array.isArray(f.tags) ? f.tags.join(', ') : '').replace(/"/g, '""')}","${f.order || 0}","${f.isActive !== false ? 'Visible' : 'Hidden'}"\n`;
+      });
     }
 
     const encodedUri = encodeURI(csvContent);
@@ -841,6 +875,178 @@ export default function AdminPage() {
       c.code?.toLowerCase().includes(q)
     );
   });
+
+  // Filter Board Examiners (Faculty Showcase)
+  const filteredFaculty = faculty.filter(f => {
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.toLowerCase();
+    const tagsStr = Array.isArray(f.tags) ? f.tags.join(' ').toLowerCase() : '';
+    return (
+      f.name?.toLowerCase().includes(q) ||
+      f.role?.toLowerCase().includes(q) ||
+      f.degree?.toLowerCase().includes(q) ||
+      f.category?.toLowerCase().includes(q) ||
+      tagsStr.includes(q)
+    );
+  });
+
+  const showFacultyToast = (type, message) => {
+    setFacultyToast({ type, message });
+    setTimeout(() => setFacultyToast(null), 4000);
+  };
+
+  const handleOpenAddFaculty = () => {
+    setEditingFaculty(null);
+    setFacultyFormData({
+      name: '',
+      category: 'stem',
+      role: '',
+      degree: '',
+      rating: 4.98,
+      reviews: 80,
+      hours: '1,200+ hrs',
+      avatar: '',
+      tags: '',
+      reviewSnippet: '',
+      parent: '',
+      order: faculty.length + 1,
+      isActive: true
+    });
+    setIsFacultyModalOpen(true);
+  };
+
+  const handleOpenEditFaculty = (member) => {
+    setEditingFaculty(member);
+    setFacultyFormData({
+      name: member.name || '',
+      category: member.category || 'stem',
+      role: member.role || '',
+      degree: member.degree || '',
+      rating: member.rating ?? 4.98,
+      reviews: member.reviews ?? 50,
+      hours: member.hours || '1,000+ hrs',
+      avatar: member.avatar || '',
+      tags: Array.isArray(member.tags) ? member.tags.join(', ') : (member.tags || ''),
+      reviewSnippet: member.reviewSnippet || '',
+      parent: member.parent || '',
+      order: member.order || 1,
+      isActive: member.isActive !== false
+    });
+    setIsFacultyModalOpen(true);
+  };
+
+  const handleFacultyImageUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Please upload a valid image file (PNG, JPG, WebP).');
+      return;
+    }
+    setUploadingFacultyImg(true);
+    compressImage(file)
+      .then(compressedUrl => {
+        setFacultyFormData(prev => ({ ...prev, avatar: compressedUrl }));
+      })
+      .catch(err => {
+        alert('Failed to process image: ' + err.message);
+      })
+      .finally(() => {
+        setUploadingFacultyImg(false);
+        e.target.value = '';
+      });
+  };
+
+  const handleSaveFaculty = async (e) => {
+    e.preventDefault();
+    if (!facultyFormData.name.trim() || !facultyFormData.role.trim()) {
+      alert('Educator name and role are required.');
+      return;
+    }
+
+    const payload = {
+      ...facultyFormData,
+      name: facultyFormData.name.trim(),
+      role: facultyFormData.role.trim(),
+      degree: facultyFormData.degree.trim(),
+      hours: facultyFormData.hours.trim() || '1,000+ hrs',
+      rating: Number(facultyFormData.rating) || 4.98,
+      reviews: Number(facultyFormData.reviews) || 0,
+      order: Number(facultyFormData.order) || 0,
+      tags: String(facultyFormData.tags || '')
+        .split(',')
+        .map(t => t.trim())
+        .filter(Boolean)
+    };
+
+    setSavingFaculty(true);
+    try {
+      if (editingFaculty) {
+        const res = await api.updateFaculty(editingFaculty._id, payload);
+        if (res.success) {
+          setFaculty(prev => prev.map(f => (f._id === editingFaculty._id ? res.data : f)));
+          setIsFacultyModalOpen(false);
+          showFacultyToast('success', `"${payload.name}" updated on Online Tuition page.`);
+        }
+      } else {
+        const res = await api.createFaculty(payload);
+        if (res.success) {
+          setFaculty(prev => [...prev, res.data]);
+          setIsFacultyModalOpen(false);
+          showFacultyToast('success', `"${payload.name}" added to Accredited Board Examiners.`);
+        }
+      }
+    } catch (err) {
+      alert('Failed to save educator: ' + err.message);
+    } finally {
+      setSavingFaculty(false);
+    }
+  };
+
+  const handleToggleFacultyStatus = async (member) => {
+    const nextStatus = member.isActive === false;
+    try {
+      const res = await api.updateFaculty(member._id, { isActive: nextStatus });
+      if (res.success) {
+        setFaculty(prev => prev.map(f => (f._id === member._id ? { ...f, isActive: nextStatus } : f)));
+        showFacultyToast('success', `"${member.name}" is now ${nextStatus ? 'visible' : 'hidden'}.`);
+      }
+    } catch (err) {
+      alert('Failed to update educator visibility: ' + err.message);
+    }
+  };
+
+  const handleDeleteFaculty = async (member) => {
+    if (!window.confirm(`Are you sure you want to remove "${member.name}" from Board Examiners?`)) {
+      return;
+    }
+    try {
+      const res = await api.deleteFaculty(member._id);
+      if (res.success) {
+        setFaculty(prev => prev.filter(f => f._id !== member._id));
+        showFacultyToast('success', `Removed "${member.name}".`);
+      }
+    } catch (err) {
+      alert('Failed to delete educator: ' + err.message);
+    }
+  };
+
+  const handleResetFaculty = async () => {
+    if (!window.confirm('Reset Board Examiners back to the default 6 educators?')) {
+      return;
+    }
+    setSavingFaculty(true);
+    try {
+      const res = await api.resetFaculty();
+      if (res.success && Array.isArray(res.data)) {
+        setFaculty(res.data);
+        showFacultyToast('success', 'Board Examiners reset to defaults.');
+      }
+    } catch (err) {
+      showFacultyToast('error', 'Failed to reset faculty: ' + err.message);
+    } finally {
+      setSavingFaculty(false);
+    }
+  };
 
   const showCountriesToast = (type, message) => {
     setCountriesToast({ type, message });
@@ -1576,6 +1782,14 @@ export default function AdminPage() {
                   <span>Global Reach</span>
                   <span className="tab-badge">{countries.length}</span>
                 </button>
+                <button 
+                  className={`tab-pill-btn ${activeTab === 'faculty' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('faculty')}
+                >
+                  <Award size={16} />
+                  <span>Board Examiners</span>
+                  <span className="tab-badge">{faculty.length}</span>
+                </button>
               </div>
 
               {activeTab === 'bookings' && (
@@ -1632,7 +1846,9 @@ export default function AdminPage() {
                                     ? "Search academic boards by name or description..."
                                     : activeTab === 'countries'
                                       ? "Search countries by name or ISO code..."
-                                      : "Search media slots by title, section, key..."
+                                      : activeTab === 'faculty'
+                                        ? "Search board examiners by name, role, degree, subjects..."
+                                        : "Search media slots by title, section, key..."
                   }
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
@@ -1661,7 +1877,9 @@ export default function AdminPage() {
                                     ? filteredBoards.length
                                     : activeTab === 'countries'
                                       ? filteredCountries.length
-                                      : filteredMedia.length}
+                                      : activeTab === 'faculty'
+                                        ? filteredFaculty.length
+                                        : filteredMedia.length}
                   </strong> records
                 </div>
 
@@ -1703,6 +1921,12 @@ export default function AdminPage() {
                 {activeTab === 'countries' && (
                   <button onClick={handleOpenAddCountry} className="btn-add-opening">
                     <Plus size={16} /> <span>Add Country</span>
+                  </button>
+                )}
+
+                {activeTab === 'faculty' && (
+                  <button onClick={handleOpenAddFaculty} className="btn-add-opening">
+                    <Plus size={16} /> <span>Add Examiner</span>
                   </button>
                 )}
               </div>
@@ -2635,6 +2859,142 @@ export default function AdminPage() {
                     </button>
                   </div>
                 </div>
+              ) : activeTab === 'faculty' ? (
+                /* BOARD EXAMINERS / FACULTY SHOWCASE TAB */
+                <div className="admin-media-manager-wrap">
+                  <div className="admin-media-intro-banner">
+                    <div className="media-intro-text">
+                      <h4>Self-Serve Accredited Board Examiners &amp; Masters Manager</h4>
+                      <p>
+                        Add, edit, hide, or remove tutors featured under &ldquo;Learn from Accredited Board Examiners &amp; Masters&rdquo;
+                        on the Online Tuition page. Changes go live immediately.
+                      </p>
+                    </div>
+                    {facultyToast && (
+                      <div className={`media-inline-toast ${facultyToast.type}`}>
+                        {facultyToast.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+                        <span>{facultyToast.message}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {filteredFaculty.length === 0 ? (
+                    <div className="admin-state-view">
+                      <Award size={36} color="#94A3B8" />
+                      <p>No board examiners found matching your search.</p>
+                      <button onClick={handleOpenAddFaculty} className="btn-add-opening" style={{ marginTop: '0.75rem' }}>
+                        <Plus size={16} /> <span>Add First Examiner</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="lead-cards-deck">
+                      {filteredFaculty.map((member) => (
+                        <div key={member._id} className="admin-lead-row-card">
+                          <div className="lead-row-header">
+                            <div className="lead-row-user">
+                              <img
+                                src={member.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80'}
+                                alt={member.name}
+                                className="leader-avatar-img"
+                                onError={(e) => {
+                                  e.target.onerror = null;
+                                  e.target.src = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80';
+                                }}
+                              />
+                              <div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                  <span className="lead-user-name">{member.name}</span>
+                                  <span className="career-type-pill" style={{ textTransform: 'uppercase' }}>
+                                    {member.category || 'stem'}
+                                  </span>
+                                  <span className={`lead-ref-pill ${member.isActive !== false ? 'active-pill' : 'paused-pill'}`}>
+                                    {member.isActive !== false ? '● Visible on Website' : '○ Hidden'}
+                                  </span>
+                                  {member.order !== undefined && (
+                                    <span className="lead-date-stamp" style={{ marginLeft: 0 }}>
+                                      Order #{member.order}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="leader-role-text">{member.role}</span>
+                              </div>
+                            </div>
+
+                            <div className="job-card-actions">
+                              <button
+                                onClick={() => handleToggleFacultyStatus(member)}
+                                className={`btn-action-icon ${member.isActive !== false ? 'btn-active' : 'btn-paused'}`}
+                                title={member.isActive !== false ? 'Hide from website' : 'Make visible on website'}
+                              >
+                                {member.isActive !== false ? <Eye size={15} /> : <EyeOff size={15} />}
+                              </button>
+                              <button
+                                onClick={() => handleOpenEditFaculty(member)}
+                                className="btn-action-icon btn-edit"
+                                title="Edit Examiner"
+                              >
+                                <Edit2 size={15} />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteFaculty(member)}
+                                className="btn-action-icon btn-delete"
+                                title="Remove Examiner"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="lead-info-tiles">
+                            <div className="info-tile">
+                              <span className="info-tile-label">Degree &amp; Credentials</span>
+                              <span className="info-tile-val">{member.degree || 'Not specified'}</span>
+                            </div>
+                            <div className="info-tile">
+                              <span className="info-tile-label">Subjects &amp; Tags</span>
+                              <span className="info-tile-val" style={{ color: '#0072CE' }}>
+                                {Array.isArray(member.tags) && member.tags.length > 0 ? member.tags.join(', ') : 'General'}
+                              </span>
+                            </div>
+                            <div className="info-tile">
+                              <span className="info-tile-label">Rating &amp; Experience</span>
+                              <span className="info-tile-val">
+                                ★ {member.rating ?? 4.98} ({member.reviews ?? 50}) • {member.hours || '1,000+ hrs'}
+                              </span>
+                            </div>
+                          </div>
+
+                          {member.reviewSnippet && (
+                            <div className="lead-message-quote" style={{ marginTop: '0.75rem' }}>
+                              &ldquo;{member.reviewSnippet}&rdquo; {member.parent ? `— ${member.parent}` : ''}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="admin-stats-footer-actions">
+                    <button
+                      type="button"
+                      onClick={handleResetFaculty}
+                      disabled={savingFaculty}
+                      className="btn-media-reset"
+                    >
+                      <RotateCcw size={14} />
+                      <span>Reset to Default Examiners</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleOpenAddFaculty}
+                      className="btn-add-opening"
+                    >
+                      <Plus size={16} />
+                      <span>Add Examiner</span>
+                    </button>
+                  </div>
+                </div>
               ) : (
                 /* PARENT REVIEWS / TESTIMONIALS TAB */
                 filteredTestimonials.length === 0 ? (
@@ -3320,6 +3680,217 @@ export default function AdminPage() {
                 >
                   {savingCountry ? <RefreshCw size={16} className="spinning-icon" /> : <Sparkles size={16} />}
                   <span>{editingCountry ? 'Update Country' : 'Add Country'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Board Examiner Add / Edit Modal */}
+      {isFacultyModalOpen && (
+        <div className="career-modal-backdrop" onClick={() => setIsFacultyModalOpen(false)}>
+          <div className="career-modal-dialog" onClick={e => e.stopPropagation()}>
+            <div className="career-modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                <Award size={20} color="#0072CE" />
+                <h3>{editingFaculty ? 'Edit Board Examiner' : 'Add New Board Examiner'}</h3>
+              </div>
+              <button
+                onClick={() => setIsFacultyModalOpen(false)}
+                className="career-modal-close-btn"
+                aria-label="Close modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveFaculty} className="career-form-grid">
+              <div className="career-form-row">
+                <div className="form-group">
+                  <label>Full Name &amp; Title *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Dr. Jonathan Vance"
+                    value={facultyFormData.name}
+                    onChange={e => setFacultyFormData({ ...facultyFormData, name: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Category Filter Tab *</label>
+                  <select
+                    value={facultyFormData.category}
+                    onChange={e => setFacultyFormData({ ...facultyFormData, category: e.target.value })}
+                  >
+                    <option value="stem">STEM &amp; Mathematics</option>
+                    <option value="ib">IB DP &amp; IGCSE Specialists</option>
+                    <option value="coding">Coding &amp; AI Labs</option>
+                    <option value="languages">Global Languages</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="career-form-row">
+                <div className="form-group">
+                  <label>Role / Designation *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Cambridge IGCSE & A-Level Lead Examiner"
+                    value={facultyFormData.role}
+                    onChange={e => setFacultyFormData({ ...facultyFormData, role: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Academic Degree &amp; Alma Mater</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. PhD Applied Mathematics, Cambridge University"
+                    value={facultyFormData.degree}
+                    onChange={e => setFacultyFormData({ ...facultyFormData, degree: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Subject Tags (Comma-separated)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Cambridge IGCSE, A-Level Math, Further Math, Physics"
+                  value={facultyFormData.tags}
+                  onChange={e => setFacultyFormData({ ...facultyFormData, tags: e.target.value })}
+                />
+              </div>
+
+              <div className="career-form-row">
+                <div className="form-group">
+                  <label>Rating</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    max="5"
+                    value={facultyFormData.rating}
+                    onChange={e => setFacultyFormData({ ...facultyFormData, rating: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Review Count</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={facultyFormData.reviews}
+                    onChange={e => setFacultyFormData({ ...facultyFormData, reviews: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Teaching Hours</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 1,850+ hrs"
+                  value={facultyFormData.hours}
+                  onChange={e => setFacultyFormData({ ...facultyFormData, hours: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Profile Picture</label>
+                <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+                  <img
+                    src={facultyFormData.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80'}
+                    alt="Preview"
+                    style={{ width: '72px', height: '72px', borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 15%', border: '2px solid #0072CE' }}
+                  />
+                  <div style={{ flex: 1, minWidth: '220px' }}>
+                    <label style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.5rem', background: '#0F172A', color: '#fff', padding: '0.5rem 1rem', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 600 }}>
+                      <UploadCloud size={16} />
+                      <span>{uploadingFacultyImg ? 'Processing...' : 'Upload Image File'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleFacultyImageUpload}
+                        style={{ display: 'none' }}
+                        disabled={uploadingFacultyImg}
+                      />
+                    </label>
+                    <p style={{ margin: '0.35rem 0 0', fontSize: '0.75rem', color: '#64748B' }}>
+                      Or paste a direct photo URL below:
+                    </p>
+                  </div>
+                </div>
+                <input
+                  type="url"
+                  placeholder="https://images.unsplash.com/photo-..."
+                  value={facultyFormData.avatar}
+                  onChange={e => setFacultyFormData({ ...facultyFormData, avatar: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Featured Parent Testimonial Snippet (Optional)</label>
+                <textarea
+                  rows="2"
+                  placeholder="e.g. Helped my daughter jump from a C to an A* in under 4 months."
+                  value={facultyFormData.reviewSnippet}
+                  onChange={e => setFacultyFormData({ ...facultyFormData, reviewSnippet: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Testimonial Author / Parent (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Mrs. Al-Mansoor (Dubai, UAE)"
+                  value={facultyFormData.parent}
+                  onChange={e => setFacultyFormData({ ...facultyFormData, parent: e.target.value })}
+                />
+              </div>
+
+              <div className="career-form-row">
+                <div className="form-group">
+                  <label>Display Priority Order</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="99"
+                    value={facultyFormData.order}
+                    onChange={e => setFacultyFormData({ ...facultyFormData, order: parseInt(e.target.value, 10) || 0 })}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Website Visibility</label>
+                  <select
+                    value={facultyFormData.isActive ? 'active' : 'hidden'}
+                    onChange={e => setFacultyFormData({ ...facultyFormData, isActive: e.target.value === 'active' })}
+                  >
+                    <option value="active">Active (Visible on Website)</option>
+                    <option value="hidden">Hidden / Draft</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="career-modal-actions">
+                <button
+                  type="button"
+                  onClick={() => setIsFacultyModalOpen(false)}
+                  className="btn-modal-cancel"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-modal-save"
+                  disabled={savingFaculty || uploadingFacultyImg}
+                >
+                  {savingFaculty ? <RefreshCw size={16} className="spinning-icon" /> : <Sparkles size={16} />}
+                  <span>{editingFaculty ? 'Update Examiner' : 'Save Examiner'}</span>
                 </button>
               </div>
             </form>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Award, 
   Star, 
@@ -12,8 +12,11 @@ import {
   Quote
 } from 'lucide-react';
 import './FacultyShowcase.css';
+import api from '../services/api.js';
 
-const FACULTY_MEMBERS = [
+const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80';
+
+const DEFAULT_FACULTY_MEMBERS = [
   {
     id: 'fac_1',
     name: 'Dr. Jonathan Vance',
@@ -102,14 +105,30 @@ const FACULTY_MEMBERS = [
 
 export default function FacultyShowcase({ onOpenDemo }) {
   const [filter, setFilter] = useState('all');
+  const [facultyMembers, setFacultyMembers] = useState(DEFAULT_FACULTY_MEMBERS);
+
+  useEffect(() => {
+    let isMounted = true;
+    api.getFaculty({ activeOnly: true })
+      .then(res => {
+        if (isMounted && res?.success && Array.isArray(res.data)) {
+          setFacultyMembers(res.data);
+        }
+      })
+      .catch(err => {
+        console.warn('[FacultyShowcase] Could not load dynamic faculty, using defaults:', err.message);
+      });
+    return () => { isMounted = false; };
+  }, []);
 
   const filteredFaculty = filter === 'all' 
-    ? FACULTY_MEMBERS 
-    : FACULTY_MEMBERS.filter(f => f.category === filter);
+    ? facultyMembers 
+    : facultyMembers.filter(f => (f.category || '').toLowerCase() === filter);
 
   const handleBookWithMentor = (mentor) => {
     if (onOpenDemo) {
-      onOpenDemo(`${mentor.tags[0]} with ${mentor.name}`);
+      const subjectLabel = (Array.isArray(mentor.tags) && mentor.tags[0]) || mentor.role || 'Online Tuition';
+      onOpenDemo(`${subjectLabel} with ${mentor.name}`);
     }
   };
 
@@ -152,11 +171,19 @@ export default function FacultyShowcase({ onOpenDemo }) {
 
         {/* Faculty Grid */}
         <div className="faculty-grid">
-          {filteredFaculty.map((member) => (
-            <div key={member.id} className="faculty-card">
+          {filteredFaculty.map((member, idx) => (
+            <div key={member._id || member.id || idx} className="faculty-card">
               <div className="faculty-card-header">
                 <div className="avatar-wrapper">
-                  <img src={member.avatar} alt={member.name} className="faculty-img" />
+                  <img
+                    src={member.avatar || DEFAULT_AVATAR}
+                    alt={member.name}
+                    className="faculty-img"
+                    onError={(e) => {
+                      e.target.onerror = null;
+                      e.target.src = DEFAULT_AVATAR;
+                    }}
+                  />
                   <span className="verified-badge" title="Verified Board Examiner">
                     <CheckCircle2 size={14} />
                   </span>
@@ -164,38 +191,44 @@ export default function FacultyShowcase({ onOpenDemo }) {
                 <div className="faculty-intro">
                   <h3 className="faculty-name">{member.name}</h3>
                   <span className="faculty-role">{member.role}</span>
-                  <div className="faculty-degree">
-                    <GraduationCap size={13} />
-                    <span>{member.degree}</span>
-                  </div>
+                  {member.degree && (
+                    <div className="faculty-degree">
+                      <GraduationCap size={13} />
+                      <span>{member.degree}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
               {/* Tags */}
-              <div className="faculty-tags">
-                {member.tags.map((tag) => (
-                  <span key={tag} className="f-tag">{tag}</span>
-                ))}
-              </div>
+              {Array.isArray(member.tags) && member.tags.length > 0 && (
+                <div className="faculty-tags">
+                  {member.tags.map((tag) => (
+                    <span key={tag} className="f-tag">{tag}</span>
+                  ))}
+                </div>
+              )}
 
               {/* Testimonial Quote */}
-              <div className="faculty-review-box">
-                <Quote size={16} className="quote-icon" />
-                <p>"{member.reviewSnippet}"</p>
-                <small>— {member.parent}</small>
-              </div>
+              {member.reviewSnippet && (
+                <div className="faculty-review-box">
+                  <Quote size={16} className="quote-icon" />
+                  <p>"{member.reviewSnippet}"</p>
+                  {member.parent && <small>— {member.parent}</small>}
+                </div>
+              )}
 
               {/* Stats Bar & CTA */}
               <div className="faculty-card-bottom">
                 <div className="faculty-stats">
                   <div className="f-stat">
                     <Star size={13} className="star-icon" />
-                    <strong>{member.rating}</strong>
-                    <span>({member.reviews})</span>
+                    <strong>{member.rating ?? 4.98}</strong>
+                    <span>({member.reviews ?? 50})</span>
                   </div>
                   <div className="f-stat">
                     <Clock size={13} className="clock-icon" />
-                    <strong>{member.hours}</strong>
+                    <strong>{member.hours || '1,000+ hrs'}</strong>
                   </div>
                 </div>
 
