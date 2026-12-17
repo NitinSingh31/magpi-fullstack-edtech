@@ -2011,4 +2011,35 @@
   flex-wrap: wrap;
 }
 
+.pricing-editor-row {
+  display: grid;
+  gap: 0.75rem;
+  align-items: end;
+  padding: 0.85rem;
+  background: #F8FAFC;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+}
+
+.pricing-curriculum-row {
+  grid-template-columns: 2fr 1.5fr 1fr auto;
+}
+
+.pricing-tier-row {
+  grid-template-columns: 1.5fr 0.8fr 2.2fr;
+}
+
+.pricing-commitment-row {
+  grid-template-columns: 0.8fr 1.2fr 0.8fr 0.8fr 1.3fr auto auto;
+}
+
+@media (max-width: 900px) {
+  .pricing-curriculum-row,
+  .pricing-tier-row,
+  .pricing-commitment-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+
 

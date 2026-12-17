@@ -11,6 +11,7 @@ import { SiteStat } from '../models/SiteStat.js';
 import { Board } from '../models/Board.js';
 import { Country } from '../models/Country.js';
 import { Faculty } from '../models/Faculty.js';
+import { PricingConfig } from '../models/PricingConfig.js';
 import { Leadership } from '../models/Leadership.js';
 import { Testimonial } from '../models/Testimonial.js';
 import { isDatabaseConnected } from '../config/db.js';
@@ -29,6 +30,7 @@ const STATS_FILE = path.join(DATA_DIR, 'stats.json');
 const BOARDS_FILE = path.join(DATA_DIR, 'boards.json');
 const COUNTRIES_FILE = path.join(DATA_DIR, 'countries.json');
 const FACULTY_FILE = path.join(DATA_DIR, 'faculty.json');
+const PRICING_FILE = path.join(DATA_DIR, 'pricing.json');
 const LEADERSHIP_FILE = path.join(DATA_DIR, 'leadership.json');
 const TESTIMONIALS_FILE = path.join(DATA_DIR, 'testimonials.json');
 
@@ -308,6 +310,29 @@ export const DEFAULT_LEADERSHIP = [
     isActive: true
   }
 ];
+
+export const DEFAULT_PRICING_CONFIG = {
+  key: 'default',
+  currencySymbol: '$',
+  curriculums: [
+    { key: 'Cambridge IGCSE', name: 'Cambridge IGCSE / GCSE', tag: 'Grades 9-10', baseRate: 36 },
+    { key: 'IB MYP / DP', name: 'IB Diploma (DP) & MYP', tag: 'Standard & Higher Level', baseRate: 46 },
+    { key: 'AS & A-Levels', name: 'Cambridge & Edexcel A-Levels', tag: 'Grades 11-12', baseRate: 44 },
+    { key: 'US Common Core / AP', name: 'US Curriculum & AP Prep', tag: 'College Board Aligned', baseRate: 42 },
+    { key: 'STEAM & AI Coding', name: 'STEAM, Python & AI Labs', tag: 'Ages 8-18', baseRate: 38 },
+    { key: 'Global Languages', name: 'French, Spanish & German', tag: 'DELF / DELE Prep', baseRate: 34 }
+  ],
+  tiers: [
+    { key: 'mentor', name: 'Senior Mentor', multiplier: 1.0, desc: 'Accredited specialist with 3+ years proven student track record.' },
+    { key: 'examiner', name: 'Master Examiner Tier', multiplier: 1.25, desc: 'Official Cambridge/IB Board examiner or Ivy/Oxbridge alumnus.' }
+  ],
+  commitments: [
+    { hours: 2, label: '2 hrs / week', totalMonth: 8, discountPercent: 0, tag: 'Steady Pace', popular: false },
+    { hours: 4, label: '4 hrs / week', totalMonth: 16, discountPercent: 10, tag: 'Most Popular', popular: true },
+    { hours: 6, label: '6 hrs / week', totalMonth: 24, discountPercent: 18, tag: 'Exam Fast-Track', popular: false },
+    { hours: 8, label: '8 hrs / week', totalMonth: 32, discountPercent: 22, tag: 'Comprehensive Double-Subject', popular: false }
+  ]
+};
 
 export const DEFAULT_TESTIMONIALS = [
   {
@@ -1456,6 +1481,91 @@ export const storageService = {
       writeLocal(FACULTY_FILE, list);
       return list;
     }
+  },
+
+  // --- Tuition Calculator Pricing Config ---
+  async getPricingConfig() {
+    let saved = null;
+
+    if (isDatabaseConnected()) {
+      try {
+        saved = await PricingConfig.findOne({ key: 'default' }).lean();
+      } catch (err) {
+        console.warn('[Storage] Could not fetch pricing config from MongoDB:', err.message);
+      }
+    }
+
+    if (!saved) {
+      try {
+        if (fs.existsSync(PRICING_FILE)) {
+          const parsed = JSON.parse(fs.readFileSync(PRICING_FILE, 'utf-8'));
+          if (parsed && typeof parsed === 'object') {
+            saved = parsed;
+          }
+        }
+      } catch (err) {
+        console.warn('[Storage] Could not read pricing.json:', err.message);
+      }
+    }
+
+    const curriculums = Array.isArray(saved?.curriculums) && saved.curriculums.length > 0
+      ? saved.curriculums
+      : DEFAULT_PRICING_CONFIG.curriculums;
+    const tiers = Array.isArray(saved?.tiers) && saved.tiers.length > 0
+      ? saved.tiers
+      : DEFAULT_PRICING_CONFIG.tiers;
+    const commitments = Array.isArray(saved?.commitments) && saved.commitments.length > 0
+      ? saved.commitments
+      : DEFAULT_PRICING_CONFIG.commitments;
+
+    return {
+      key: 'default',
+      currencySymbol: saved?.currencySymbol || DEFAULT_PRICING_CONFIG.currencySymbol,
+      curriculums,
+      tiers,
+      commitments,
+      updatedAt: saved?.updatedAt || null,
+      updatedBy: saved?.updatedBy || 'admin'
+    };
+  },
+
+  async updatePricingConfig(payload, updatedBy = 'admin') {
+    const nextConfig = {
+      key: 'default',
+      currencySymbol: payload.currencySymbol || '$',
+      curriculums: payload.curriculums,
+      tiers: payload.tiers,
+      commitments: payload.commitments,
+      updatedAt: new Date(),
+      updatedBy: updatedBy || 'admin'
+    };
+
+    if (isDatabaseConnected()) {
+      try {
+        await PricingConfig.findOneAndUpdate(
+          { key: 'default' },
+          nextConfig,
+          { upsert: true, new: true }
+        );
+      } catch (err) {
+        console.warn('[Storage] Failed to update pricing config in MongoDB:', err.message);
+      }
+    }
+
+    try {
+      if (!fs.existsSync(DATA_DIR)) {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+      }
+      fs.writeFileSync(PRICING_FILE, JSON.stringify(nextConfig, null, 2), 'utf-8');
+    } catch (err) {
+      console.warn('[Storage] Failed to write pricing.json:', err.message);
+    }
+
+    return this.getPricingConfig();
+  },
+
+  async resetPricingConfig(updatedBy = 'admin') {
+    return this.updatePricingConfig(DEFAULT_PRICING_CONFIG, updatedBy);
   }
 };
 

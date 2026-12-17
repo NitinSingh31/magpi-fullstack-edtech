@@ -6,53 +6,55 @@ import {
   ArrowRight, 
   Award, 
   ShieldCheck, 
-  Clock, 
-  DollarSign, 
-  Percent,
-  Layers
+  Percent
 } from 'lucide-react';
 import './TuitionCalculator.css';
-
-const CURRICULUM_RATES = {
-  'Cambridge IGCSE': { base: 36, name: 'Cambridge IGCSE / GCSE', tag: 'Grades 9-10' },
-  'IB MYP / DP': { base: 46, name: 'IB Diploma (DP) & MYP', tag: 'Standard & Higher Level' },
-  'AS & A-Levels': { base: 44, name: 'Cambridge & Edexcel A-Levels', tag: 'Grades 11-12' },
-  'US Common Core / AP': { base: 42, name: 'US Curriculum & AP Prep', tag: 'College Board Aligned' },
-  'STEAM & AI Coding': { base: 38, name: 'STEAM, Python & AI Labs', tag: 'Ages 8-18' },
-  'Global Languages': { base: 34, name: 'French, Spanish & German', tag: 'DELF / DELE Prep' }
-};
-
-const TIERS = {
-  mentor: { name: 'Senior Mentor', multiplier: 1.0, desc: 'Accredited specialist with 3+ years proven student track record.' },
-  examiner: { name: 'Master Examiner Tier', multiplier: 1.25, desc: 'Official Cambridge/IB Board examiner or Ivy/Oxbridge alumnus.' }
-};
-
-const COMMITMENT_OPTIONS = [
-  { hours: 2, label: '2 hrs / week', totalMonth: 8, discount: 0, tag: 'Steady Pace' },
-  { hours: 4, label: '4 hrs / week', totalMonth: 16, discount: 0.10, tag: 'Most Popular', popular: true },
-  { hours: 6, label: '6 hrs / week', totalMonth: 24, discount: 0.18, tag: 'Exam Fast-Track' },
-  { hours: 8, label: '8 hrs / week', totalMonth: 32, discount: 0.22, tag: 'Comprehensive Double-Subject' }
-];
+import { useSitePricing, DEFAULT_PRICING_CONFIG } from '../context/PricingContext';
 
 export default function TuitionCalculator({ onOpenDemo }) {
-  const [selectedCurriculum, setSelectedCurriculum] = useState('Cambridge IGCSE');
-  const [selectedTier, setSelectedTier] = useState('mentor');
-  const [commitmentIndex, setCommitmentIndex] = useState(1); // default 4 hrs/week
+  const { pricing } = useSitePricing();
 
-  const curriculumData = CURRICULUM_RATES[selectedCurriculum];
-  const tierData = TIERS[selectedTier];
-  const commitment = COMMITMENT_OPTIONS[commitmentIndex];
+  const currencySymbol = pricing?.currencySymbol || '$';
+  const curriculums = pricing?.curriculums?.length > 0
+    ? pricing.curriculums
+    : DEFAULT_PRICING_CONFIG.curriculums;
+  const tiers = pricing?.tiers?.length > 0
+    ? pricing.tiers
+    : DEFAULT_PRICING_CONFIG.tiers;
+  const commitments = pricing?.commitments?.length > 0
+    ? pricing.commitments
+    : DEFAULT_PRICING_CONFIG.commitments;
+
+  const [selectedCurriculumIdx, setSelectedCurriculumIdx] = useState(0);
+  const [selectedTierIdx, setSelectedTierIdx] = useState(0);
+  const [commitmentIndex, setCommitmentIndex] = useState(() => {
+    const popularIdx = commitments.findIndex(c => c.popular);
+    return popularIdx >= 0 ? popularIdx : Math.min(1, commitments.length - 1);
+  });
+
+  const safeCurrIdx = selectedCurriculumIdx < curriculums.length ? selectedCurriculumIdx : 0;
+  const safeTierIdx = selectedTierIdx < tiers.length ? selectedTierIdx : 0;
+  const safeCommitIdx = commitmentIndex < commitments.length ? commitmentIndex : 0;
+
+  const curriculumData = curriculums[safeCurrIdx];
+  const tierData = tiers[safeTierIdx];
+  const commitment = commitments[safeCommitIdx];
+
+  const maxDiscount = Math.round(
+    commitments.reduce((max, c) => Math.max(max, Number(c.discountPercent || 0)), 0)
+  );
 
   // Price calculations
-  const rawHourlyRate = Math.round(curriculumData.base * tierData.multiplier);
-  const effectiveHourlyRate = Math.round(rawHourlyRate * (1 - commitment.discount));
-  const monthlyTotal = effectiveHourlyRate * commitment.totalMonth;
-  const standardMonthly = rawHourlyRate * commitment.totalMonth;
+  const rawHourlyRate = Math.round(Number(curriculumData.baseRate) * Number(tierData.multiplier));
+  const discountPct = Number(commitment.discountPercent || 0);
+  const effectiveHourlyRate = Math.round(rawHourlyRate * (1 - discountPct / 100));
+  const monthlyTotal = effectiveHourlyRate * Number(commitment.totalMonth);
+  const standardMonthly = rawHourlyRate * Number(commitment.totalMonth);
   const monthlySavings = standardMonthly - monthlyTotal;
 
   const handleClaimPackage = () => {
     if (onOpenDemo) {
-      onOpenDemo(`${selectedCurriculum} - ${commitment.label} (${tierData.name})`);
+      onOpenDemo(`${curriculumData.name} - ${commitment.label} (${tierData.name})`);
     }
   };
 
@@ -69,7 +71,7 @@ export default function TuitionCalculator({ onOpenDemo }) {
           </h2>
           <p className="section-subtitle">
             No lock-in contracts. Transparent 1-on-1 private tuition with verified board examiners. 
-            Customize your hours and save up to 22% with our monthly mastery bundles.
+            Customize your hours{maxDiscount > 0 ? ` and save up to ${maxDiscount}% with our monthly mastery bundles` : ''}.
           </p>
         </div>
 
@@ -82,15 +84,15 @@ export default function TuitionCalculator({ onOpenDemo }) {
                 <span className="step-num">1</span> Select Curriculum / Stream
               </label>
               <div className="curriculum-grid">
-                {Object.entries(CURRICULUM_RATES).map(([key, item]) => (
+                {curriculums.map((item, idx) => (
                   <button
-                    key={key}
+                    key={item.key || item.name || idx}
                     type="button"
-                    className={`curr-btn ${selectedCurriculum === key ? 'active' : ''}`}
-                    onClick={() => setSelectedCurriculum(key)}
+                    className={`curr-btn ${safeCurrIdx === idx ? 'active' : ''}`}
+                    onClick={() => setSelectedCurriculumIdx(idx)}
                   >
                     <strong>{item.name}</strong>
-                    <small>{item.tag}</small>
+                    {item.tag && <small>{item.tag}</small>}
                   </button>
                 ))}
               </div>
@@ -102,28 +104,28 @@ export default function TuitionCalculator({ onOpenDemo }) {
                 <span className="step-num">2</span> Educator Expertise Level
               </label>
               <div className="tier-selector">
-                {Object.entries(TIERS).map(([key, item]) => (
+                {tiers.map((item, idx) => (
                   <label 
-                    key={key} 
-                    className={`tier-card ${selectedTier === key ? 'active' : ''}`}
+                    key={item.key || item.name || idx} 
+                    className={`tier-card ${safeTierIdx === idx ? 'active' : ''}`}
                   >
                     <input 
                       type="radio" 
                       name="tutorTier" 
-                      value={key} 
-                      checked={selectedTier === key}
-                      onChange={() => setSelectedTier(key)}
+                      value={item.key || idx} 
+                      checked={safeTierIdx === idx}
+                      onChange={() => setSelectedTierIdx(idx)}
                     />
                     <div className="tier-content">
                       <div className="tier-top">
                         <strong>{item.name}</strong>
-                        {key === 'examiner' && (
+                        {(item.key === 'examiner' || Number(item.multiplier) > 1) && (
                           <span className="examiner-pill">
                             <Award size={12} /> Certified Examiner
                           </span>
                         )}
                       </div>
-                      <p>{item.desc}</p>
+                      {item.desc && <p>{item.desc}</p>}
                     </div>
                   </label>
                 ))}
@@ -141,21 +143,24 @@ export default function TuitionCalculator({ onOpenDemo }) {
 
               <div className="commitment-slider-wrap">
                 <div className="commitment-buttons">
-                  {COMMITMENT_OPTIONS.map((opt, idx) => (
-                    <button
-                      key={opt.hours}
-                      type="button"
-                      className={`commit-btn ${commitmentIndex === idx ? 'active' : ''}`}
-                      onClick={() => setCommitmentIndex(idx)}
-                    >
-                      {opt.popular && <span className="pop-badge">⭐ Recommended</span>}
-                      <strong>{opt.label}</strong>
-                      <small>{opt.tag}</small>
-                      {opt.discount > 0 && (
-                        <span className="discount-tag">Save {opt.discount * 100}%</span>
-                      )}
-                    </button>
-                  ))}
+                  {commitments.map((opt, idx) => {
+                    const pct = Math.round(Number(opt.discountPercent || 0));
+                    return (
+                      <button
+                        key={opt.label || opt.hours || idx}
+                        type="button"
+                        className={`commit-btn ${safeCommitIdx === idx ? 'active' : ''}`}
+                        onClick={() => setCommitmentIndex(idx)}
+                      >
+                        {opt.popular && <span className="pop-badge">⭐ Recommended</span>}
+                        <strong>{opt.label}</strong>
+                        {opt.tag && <small>{opt.tag}</small>}
+                        {pct > 0 && (
+                          <span className="discount-tag">Save {pct}%</span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -169,10 +174,10 @@ export default function TuitionCalculator({ onOpenDemo }) {
 
             <div className="price-display-group">
               <div className="hourly-rate-row">
-                <span className="rate-num">${effectiveHourlyRate}</span>
+                <span className="rate-num">{currencySymbol}{effectiveHourlyRate}</span>
                 <span className="rate-unit">/ hour</span>
-                {commitment.discount > 0 && (
-                  <span className="strike-rate">${rawHourlyRate}</span>
+                {discountPct > 0 && (
+                  <span className="strike-rate">{currencySymbol}{rawHourlyRate}</span>
                 )}
               </div>
               <p className="rate-caption">
@@ -183,12 +188,12 @@ export default function TuitionCalculator({ onOpenDemo }) {
             <div className="monthly-total-box">
               <div className="monthly-row">
                 <span>Estimated Monthly Tuition:</span>
-                <strong>${monthlyTotal}</strong>
+                <strong>{currencySymbol}{monthlyTotal}</strong>
               </div>
               {monthlySavings > 0 && (
                 <div className="savings-badge">
                   <Percent size={14} />
-                  <span>You Save <strong>${monthlySavings}/month</strong> ({commitment.discount * 100}% bundle savings)</span>
+                  <span>You Save <strong>{currencySymbol}{monthlySavings}/month</strong> ({Math.round(discountPct)}% bundle savings)</span>
                 </div>
               )}
             </div>

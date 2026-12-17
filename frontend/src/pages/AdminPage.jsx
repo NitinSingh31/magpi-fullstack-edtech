@@ -47,6 +47,7 @@ import { useSiteMedia } from '../context/MediaContext';
 import { useSiteStats } from '../context/StatsContext';
 import { useSiteBoards, formatBoardListSentence } from '../context/BoardsContext';
 import { useSiteCountries, lookupCountryIso, resolveCountryFlagUrl } from '../context/CountriesContext';
+import { useSitePricing, DEFAULT_PRICING_CONFIG } from '../context/PricingContext';
 
 export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
@@ -158,6 +159,17 @@ export default function AdminPage() {
   const [savingFaculty, setSavingFaculty] = useState(false);
   const [uploadingFacultyImg, setUploadingFacultyImg] = useState(false);
   const [facultyToast, setFacultyToast] = useState(null);
+
+  // Tuition Pricing Manager Integration
+  const {
+    pricing,
+    refreshPricing,
+    updatePricing,
+    resetPricing
+  } = useSitePricing();
+  const [pricingDraft, setPricingDraft] = useState(DEFAULT_PRICING_CONFIG);
+  const [savingPricing, setSavingPricing] = useState(false);
+  const [pricingToast, setPricingToast] = useState(null);
 
   // Career Modal State
   const [isJobModalOpen, setIsJobModalOpen] = useState(false);
@@ -283,6 +295,9 @@ export default function AdminPage() {
       if (typeof refreshCountries === 'function') {
         refreshCountries();
       }
+      if (typeof refreshPricing === 'function') {
+        refreshPricing();
+      }
     } catch (err) {
       console.warn('Backend not reachable:', err);
     } finally {
@@ -329,6 +344,17 @@ export default function AdminPage() {
       setStatsDraft(nextDraft);
     }
   }, [statsItems]);
+
+  useEffect(() => {
+    if (pricing) {
+      setPricingDraft({
+        currencySymbol: pricing.currencySymbol || '$',
+        curriculums: Array.isArray(pricing.curriculums) ? pricing.curriculums.map(c => ({ ...c })) : DEFAULT_PRICING_CONFIG.curriculums,
+        tiers: Array.isArray(pricing.tiers) ? pricing.tiers.map(t => ({ ...t })) : DEFAULT_PRICING_CONFIG.tiers,
+        commitments: Array.isArray(pricing.commitments) ? pricing.commitments.map(opt => ({ ...opt })) : DEFAULT_PRICING_CONFIG.commitments
+      });
+    }
+  }, [pricing]);
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
@@ -795,6 +821,17 @@ export default function AdminPage() {
       faculty.forEach(f => {
         csvContent += `"${f.name || ''}","${f.category || ''}","${f.role || ''}","${(f.degree || '').replace(/"/g, '""')}","${f.rating || 4.98}","${f.reviews || 0}","${f.hours || ''}","${(Array.isArray(f.tags) ? f.tags.join(', ') : '').replace(/"/g, '""')}","${f.order || 0}","${f.isActive !== false ? 'Visible' : 'Hidden'}"\n`;
       });
+    } else if (activeTab === 'pricing') {
+      csvContent += "Type,Name/Label,Detail/Tag,Rate/Multiplier/Hours,Discount %\n";
+      (pricingDraft.curriculums || []).forEach(c => {
+        csvContent += `"Curriculum","${c.name}","${c.tag || ''}","${pricingDraft.currencySymbol}${c.baseRate}/hr","0"\n`;
+      });
+      (pricingDraft.tiers || []).forEach(t => {
+        csvContent += `"Tier","${t.name}","${t.desc || ''}","${t.multiplier}x","0"\n`;
+      });
+      (pricingDraft.commitments || []).forEach(opt => {
+        csvContent += `"Commitment","${opt.label}","${opt.tag || ''}","${opt.totalMonth} hrs/mo","${opt.discountPercent || 0}%"\n`;
+      });
     }
 
     const encodedUri = encodeURI(csvContent);
@@ -1045,6 +1082,126 @@ export default function AdminPage() {
       showFacultyToast('error', 'Failed to reset faculty: ' + err.message);
     } finally {
       setSavingFaculty(false);
+    }
+  };
+
+  // --- Tuition Pricing Handlers ---
+  const showPricingToast = (type, message) => {
+    setPricingToast({ type, message });
+    setTimeout(() => setPricingToast(null), 4000);
+  };
+
+  const handlePricingCurriculumChange = (idx, field, val) => {
+    setPricingDraft(prev => ({
+      ...prev,
+      curriculums: prev.curriculums.map((c, i) => (i === idx ? { ...c, [field]: val } : c))
+    }));
+  };
+
+  const handleAddPricingCurriculum = () => {
+    setPricingDraft(prev => ({
+      ...prev,
+      curriculums: [
+        ...prev.curriculums,
+        { key: `curr_${Date.now()}`, name: 'New Curriculum', tag: 'All Grades', baseRate: 40 }
+      ]
+    }));
+  };
+
+  const handleRemovePricingCurriculum = (idx) => {
+    if (pricingDraft.curriculums.length <= 1) return;
+    setPricingDraft(prev => ({
+      ...prev,
+      curriculums: prev.curriculums.filter((_, i) => i !== idx)
+    }));
+  };
+
+  const handlePricingTierChange = (idx, field, val) => {
+    setPricingDraft(prev => ({
+      ...prev,
+      tiers: prev.tiers.map((t, i) => (i === idx ? { ...t, [field]: val } : t))
+    }));
+  };
+
+  const handlePricingCommitmentChange = (idx, field, val) => {
+    setPricingDraft(prev => ({
+      ...prev,
+      commitments: prev.commitments.map((opt, i) => {
+        if (field === 'popular') {
+          return { ...opt, popular: i === idx ? Boolean(val) : false };
+        }
+        return i === idx ? { ...opt, [field]: val } : opt;
+      })
+    }));
+  };
+
+  const handleAddPricingCommitment = () => {
+    setPricingDraft(prev => ({
+      ...prev,
+      commitments: [
+        ...prev.commitments,
+        { hours: 10, label: '10 hrs / week', totalMonth: 40, discountPercent: 25, tag: 'Intensive Plan', popular: false }
+      ]
+    }));
+  };
+
+  const handleRemovePricingCommitment = (idx) => {
+    if (pricingDraft.commitments.length <= 1) return;
+    setPricingDraft(prev => ({
+      ...prev,
+      commitments: prev.commitments.filter((_, i) => i !== idx)
+    }));
+  };
+
+  const handleSavePricing = async (e) => {
+    if (e) e.preventDefault();
+    setSavingPricing(true);
+    try {
+      await updatePricing({
+        currencySymbol: (pricingDraft.currencySymbol || '$').trim() || '$',
+        curriculums: pricingDraft.curriculums.map(c => ({
+          ...c,
+          key: c.key || c.name,
+          name: String(c.name || '').trim(),
+          tag: String(c.tag || '').trim(),
+          baseRate: Number(c.baseRate)
+        })),
+        tiers: pricingDraft.tiers.map(t => ({
+          ...t,
+          name: String(t.name || '').trim(),
+          multiplier: Number(t.multiplier),
+          desc: String(t.desc || '').trim()
+        })),
+        commitments: pricingDraft.commitments.map(opt => ({
+          ...opt,
+          hours: Number(opt.hours),
+          label: String(opt.label || `${opt.hours} hrs / week`).trim(),
+          totalMonth: Number(opt.totalMonth),
+          discountPercent: Number(opt.discountPercent || 0),
+          tag: String(opt.tag || '').trim(),
+          popular: Boolean(opt.popular)
+        }))
+      });
+      showPricingToast('success', 'Tuition pricing published! Live on the Online Tuition calculator now.');
+    } catch (err) {
+      showPricingToast('error', 'Failed to save pricing: ' + err.message);
+    } finally {
+      setSavingPricing(false);
+    }
+  };
+
+  const handleResetPricing = async () => {
+    if (!window.confirm('Reset all tuition rates, tiers, and bundle discounts back to defaults?')) {
+      return;
+    }
+    setSavingPricing(true);
+    try {
+      await resetPricing();
+      showPricingToast('success', 'Tuition pricing reset to default rates.');
+    } catch (err) {
+      showPricingToast('error', 'Failed to reset pricing: ' + err.message);
+    } finally {
+      setSavingPricing(false);
     }
   };
 
@@ -1790,6 +1947,14 @@ export default function AdminPage() {
                   <span>Board Examiners</span>
                   <span className="tab-badge">{faculty.length}</span>
                 </button>
+                <button 
+                  className={`tab-pill-btn ${activeTab === 'pricing' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('pricing')}
+                >
+                  <DollarSign size={16} />
+                  <span>Tuition Pricing</span>
+                  <span className="tab-badge">{pricingDraft.curriculums?.length || 0}</span>
+                </button>
               </div>
 
               {activeTab === 'bookings' && (
@@ -1848,7 +2013,9 @@ export default function AdminPage() {
                                       ? "Search countries by name or ISO code..."
                                       : activeTab === 'faculty'
                                         ? "Search board examiners by name, role, degree, subjects..."
-                                        : "Search media slots by title, section, key..."
+                                        : activeTab === 'pricing'
+                                          ? "Search pricing curriculums by name..."
+                                          : "Search media slots by title, section, key..."
                   }
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
@@ -1879,7 +2046,9 @@ export default function AdminPage() {
                                       ? filteredCountries.length
                                       : activeTab === 'faculty'
                                         ? filteredFaculty.length
-                                        : filteredMedia.length}
+                                        : activeTab === 'pricing'
+                                          ? (pricingDraft.curriculums?.length || 0)
+                                          : filteredMedia.length}
                   </strong> records
                 </div>
 
@@ -1927,6 +2096,17 @@ export default function AdminPage() {
                 {activeTab === 'faculty' && (
                   <button onClick={handleOpenAddFaculty} className="btn-add-opening">
                     <Plus size={16} /> <span>Add Examiner</span>
+                  </button>
+                )}
+
+                {activeTab === 'pricing' && (
+                  <button
+                    type="button"
+                    onClick={handleSavePricing}
+                    disabled={savingPricing}
+                    className="btn-add-opening"
+                  >
+                    <Check size={16} /> <span>{savingPricing ? 'Publishing...' : 'Save & Publish Pricing'}</span>
                   </button>
                 )}
               </div>
@@ -2994,6 +3174,315 @@ export default function AdminPage() {
                       <span>Add Examiner</span>
                     </button>
                   </div>
+                </div>
+              ) : activeTab === 'pricing' ? (
+                /* TUITION PRICING CALCULATOR MANAGER TAB */
+                <div className="admin-media-manager-wrap">
+                  <div className="admin-media-intro-banner">
+                    <div className="media-intro-text">
+                      <h4>Self-Serve Tuition Calculator &amp; Package Pricing Manager</h4>
+                      <p>
+                        Update hourly rates per curriculum, educator tier multipliers, weekly bundle discounts, and currency symbol.
+                        Changes save immediately and update the live calculator on the Online Tuition page.
+                      </p>
+                    </div>
+                    {pricingToast && (
+                      <div className={`media-inline-toast ${pricingToast.type}`}>
+                        {pricingToast.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+                        <span>{pricingToast.message}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Live Sample Calculation Strip */}
+                  {pricingDraft.curriculums?.length > 0 && pricingDraft.tiers?.length > 0 && pricingDraft.commitments?.length > 0 && (() => {
+                    const sampleCurr = pricingDraft.curriculums[0];
+                    const sampleTier = pricingDraft.tiers[0];
+                    const sampleCommit = pricingDraft.commitments.find(c => c.popular) || pricingDraft.commitments[0];
+                    const rawHr = Math.round(Number(sampleCurr.baseRate || 0) * Number(sampleTier.multiplier || 1));
+                    const effHr = Math.round(rawHr * (1 - Number(sampleCommit.discountPercent || 0) / 100));
+                    const moTotal = effHr * Number(sampleCommit.totalMonth || 1);
+                    return (
+                      <div className="admin-stats-preview-box">
+                        <div className="stats-preview-tag">Live Calculator Sample ({sampleCurr.name} • {sampleTier.name} • {sampleCommit.label})</div>
+                        <div className="stats-preview-row">
+                          <div className="stats-preview-item">
+                            <span className="stats-preview-num">{pricingDraft.currencySymbol || '$'}{effHr}/hr</span>
+                            <span className="stats-preview-label">Effective Hourly Rate</span>
+                          </div>
+                          <div className="stats-preview-sep" />
+                          <div className="stats-preview-item">
+                            <span className="stats-preview-num">{pricingDraft.currencySymbol || '$'}{moTotal}</span>
+                            <span className="stats-preview-label">Estimated Monthly ({sampleCommit.totalMonth} hrs)</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <form onSubmit={handleSavePricing} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+                    {/* 1. Currency Symbol */}
+                    <div className="admin-lead-row-card" style={{ padding: '1.25rem 1.5rem' }}>
+                      <div className="admin-stat-field" style={{ maxWidth: '240px' }}>
+                        <label htmlFor="pricing-currency">Currency Symbol *</label>
+                        <input
+                          id="pricing-currency"
+                          type="text"
+                          maxLength={6}
+                          required
+                          placeholder="$"
+                          value={pricingDraft.currencySymbol || '$'}
+                          onChange={(e) => setPricingDraft(prev => ({ ...prev, currencySymbol: e.target.value }))}
+                          disabled={savingPricing}
+                        />
+                        <span className="admin-stat-hint">Examples: $, £, €, AED, ₹</span>
+                      </div>
+                    </div>
+
+                    {/* 2. Curriculum Hourly Rates */}
+                    <div className="admin-lead-row-card" style={{ padding: '1.35rem 1.5rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+                        <div>
+                          <h4 style={{ margin: 0, color: '#0A2540', fontSize: '1.05rem' }}>1. Curriculum Base Hourly Rates</h4>
+                          <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: '#64748B' }}>
+                            Base price per hour before tier multiplier or bundle discount.
+                          </p>
+                        </div>
+                        <button type="button" onClick={handleAddPricingCurriculum} className="btn-career-act edit-act">
+                          <Plus size={14} /> <span>Add Curriculum</span>
+                        </button>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                        {pricingDraft.curriculums.map((curr, idx) => (
+                          <div
+                            key={curr.key || idx}
+                            className="pricing-editor-row pricing-curriculum-row"
+                          >
+                            <div className="admin-stat-field">
+                              <label>Curriculum Name *</label>
+                              <input
+                                type="text"
+                                required
+                                value={curr.name}
+                                onChange={(e) => handlePricingCurriculumChange(idx, 'name', e.target.value)}
+                                disabled={savingPricing}
+                              />
+                            </div>
+                            <div className="admin-stat-field">
+                              <label>Grades / Subtitle</label>
+                              <input
+                                type="text"
+                                value={curr.tag || ''}
+                                onChange={(e) => handlePricingCurriculumChange(idx, 'tag', e.target.value)}
+                                disabled={savingPricing}
+                              />
+                            </div>
+                            <div className="admin-stat-field">
+                              <label>Base Rate ({pricingDraft.currencySymbol || '$'}) *</label>
+                              <input
+                                type="number"
+                                min="1"
+                                step="0.5"
+                                required
+                                value={curr.baseRate}
+                                onChange={(e) => handlePricingCurriculumChange(idx, 'baseRate', e.target.value)}
+                                disabled={savingPricing}
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePricingCurriculum(idx)}
+                              disabled={savingPricing || pricingDraft.curriculums.length <= 1}
+                              className="btn-action-icon btn-delete"
+                              title="Remove Curriculum"
+                              style={{ height: '42px', width: '42px' }}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* 3. Educator Tier Multipliers */}
+                    <div className="admin-lead-row-card" style={{ padding: '1.35rem 1.5rem' }}>
+                      <div style={{ marginBottom: '1rem' }}>
+                        <h4 style={{ margin: 0, color: '#0A2540', fontSize: '1.05rem' }}>2. Educator Expertise Tiers</h4>
+                        <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: '#64748B' }}>
+                          Multiplier applied to the curriculum base rate (e.g. 1.0 = standard rate, 1.25 = +25% examiner tier).
+                        </p>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                        {pricingDraft.tiers.map((tier, idx) => (
+                          <div
+                            key={tier.key || idx}
+                            className="pricing-editor-row pricing-tier-row"
+                          >
+                            <div className="admin-stat-field">
+                              <label>Tier Name *</label>
+                              <input
+                                type="text"
+                                required
+                                value={tier.name}
+                                onChange={(e) => handlePricingTierChange(idx, 'name', e.target.value)}
+                                disabled={savingPricing}
+                              />
+                            </div>
+                            <div className="admin-stat-field">
+                              <label>Multiplier *</label>
+                              <input
+                                type="number"
+                                min="0.1"
+                                max="10"
+                                step="0.05"
+                                required
+                                value={tier.multiplier}
+                                onChange={(e) => handlePricingTierChange(idx, 'multiplier', e.target.value)}
+                                disabled={savingPricing}
+                              />
+                            </div>
+                            <div className="admin-stat-field">
+                              <label>Description</label>
+                              <input
+                                type="text"
+                                value={tier.desc || ''}
+                                onChange={(e) => handlePricingTierChange(idx, 'desc', e.target.value)}
+                                disabled={savingPricing}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* 4. Weekly Commitment Packages & Bundle Discounts */}
+                    <div className="admin-lead-row-card" style={{ padding: '1.35rem 1.5rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+                        <div>
+                          <h4 style={{ margin: 0, color: '#0A2540', fontSize: '1.05rem' }}>3. Weekly Commitment &amp; Bundle Discounts</h4>
+                          <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: '#64748B' }}>
+                            Configure weekly hours, monthly billing hours, and percentage discount.
+                          </p>
+                        </div>
+                        <button type="button" onClick={handleAddPricingCommitment} className="btn-career-act edit-act">
+                          <Plus size={14} /> <span>Add Package</span>
+                        </button>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                        {pricingDraft.commitments.map((opt, idx) => (
+                          <div
+                            key={idx}
+                            className="pricing-editor-row pricing-commitment-row"
+                          >
+                            <div className="admin-stat-field">
+                              <label>Hrs/Wk *</label>
+                              <input
+                                type="number"
+                                min="1"
+                                required
+                                value={opt.hours}
+                                onChange={(e) => handlePricingCommitmentChange(idx, 'hours', e.target.value)}
+                                disabled={savingPricing}
+                              />
+                            </div>
+                            <div className="admin-stat-field">
+                              <label>Label *</label>
+                              <input
+                                type="text"
+                                required
+                                value={opt.label}
+                                onChange={(e) => handlePricingCommitmentChange(idx, 'label', e.target.value)}
+                                disabled={savingPricing}
+                              />
+                            </div>
+                            <div className="admin-stat-field">
+                              <label>Hrs/Mo *</label>
+                              <input
+                                type="number"
+                                min="1"
+                                required
+                                value={opt.totalMonth}
+                                onChange={(e) => handlePricingCommitmentChange(idx, 'totalMonth', e.target.value)}
+                                disabled={savingPricing}
+                              />
+                            </div>
+                            <div className="admin-stat-field">
+                              <label>Discount %</label>
+                              <input
+                                type="number"
+                                min="0"
+                                max="90"
+                                value={opt.discountPercent ?? 0}
+                                onChange={(e) => handlePricingCommitmentChange(idx, 'discountPercent', e.target.value)}
+                                disabled={savingPricing}
+                              />
+                            </div>
+                            <div className="admin-stat-field">
+                              <label>Subtitle Tag</label>
+                              <input
+                                type="text"
+                                value={opt.tag || ''}
+                                onChange={(e) => handlePricingCommitmentChange(idx, 'tag', e.target.value)}
+                                disabled={savingPricing}
+                              />
+                            </div>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', fontWeight: 600, color: '#0A2540', height: '42px', cursor: 'pointer' }}>
+                              <input
+                                type="checkbox"
+                                checked={Boolean(opt.popular)}
+                                onChange={(e) => handlePricingCommitmentChange(idx, 'popular', e.target.checked)}
+                                disabled={savingPricing}
+                              />
+                              <span>Recommended</span>
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePricingCommitment(idx)}
+                              disabled={savingPricing || pricingDraft.commitments.length <= 1}
+                              className="btn-action-icon btn-delete"
+                              title="Remove Package"
+                              style={{ height: '42px', width: '42px' }}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="admin-stats-footer-actions">
+                      <button
+                        type="button"
+                        onClick={handleResetPricing}
+                        disabled={savingPricing}
+                        className="btn-media-reset"
+                      >
+                        <RotateCcw size={14} />
+                        <span>Reset All Pricing to Defaults</span>
+                      </button>
+
+                      <button
+                        type="submit"
+                        disabled={savingPricing}
+                        className="btn-add-opening"
+                      >
+                        {savingPricing ? (
+                          <>
+                            <RefreshCw size={15} className="spinning-icon" />
+                            <span>Publishing...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Check size={16} />
+                            <span>Save &amp; Publish Pricing</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </form>
                 </div>
               ) : (
                 /* PARENT REVIEWS / TESTIMONIALS TAB */

@@ -468,6 +468,32 @@ export const api = {
     return request('/faculty/reset', {
       method: 'POST'
     });
+  },
+
+  /**
+   * Retrieve tuition calculator pricing configuration (Public)
+   */
+  async getPricingConfig() {
+    return request('/pricing');
+  },
+
+  /**
+   * Update tuition calculator pricing configuration (Admin)
+   */
+  async updatePricingConfig(pricingData) {
+    return request('/pricing', {
+      method: 'PUT',
+      body: JSON.stringify(pricingData)
+    });
+  },
+
+  /**
+   * Reset tuition calculator pricing configuration to defaults (Admin)
+   */
+  async resetPricingConfig() {
+    return request('/pricing/reset', {
+      method: 'POST'
+    });
   }
 };
 

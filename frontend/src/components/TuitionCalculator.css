@@ -25,7 +25,7 @@
 /* Left Controls */
 .calculator-controls {
   background: #FFFFFF;
-  border: 1px solid var(--slate-200);
+  border: 1px solid var(--border-light, #E2E8F0);
   border-radius: 24px;
   padding: 2.5rem;
   box-shadow: var(--shadow-md);
@@ -43,7 +43,7 @@
 .calc-label {
   font-size: 1.05rem;
   font-weight: 800;
-  color: var(--navy-900);
+  color: var(--dark-slate, #0A2540);
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -79,8 +79,8 @@
   text-align: left;
   padding: 1rem 1.15rem;
   border-radius: 14px;
-  border: 1.5px solid var(--slate-200);
-  background: var(--slate-50);
+  border: 1.5px solid var(--border-light, #E2E8F0);
+  background: #F8FAFC;
   cursor: pointer;
   transition: all var(--transition-fast);
   display: flex;
@@ -90,12 +90,12 @@
 
 .curr-btn strong {
   font-size: 0.925rem;
-  color: var(--navy-900);
+  color: var(--dark-slate, #0A2540);
 }
 
 .curr-btn small {
   font-size: 0.78125rem;
-  color: var(--slate-500);
+  color: var(--text-muted, #64748B);
 }
 
 .curr-btn:hover {
@@ -132,8 +132,8 @@
   gap: 0.75rem;
   padding: 1.15rem;
   border-radius: 14px;
-  border: 1.5px solid var(--slate-200);
-  background: var(--slate-50);
+  border: 1.5px solid var(--border-light, #E2E8F0);
+  background: #F8FAFC;
   cursor: pointer;
   transition: all var(--transition-fast);
 }
@@ -171,7 +171,7 @@
 
 .tier-top strong {
   font-size: 0.95rem;
-  color: var(--navy-900);
+  color: var(--dark-slate, #0A2540);
 }
 
 .examiner-pill {
@@ -188,7 +188,7 @@
 
 .tier-content p {
   font-size: 0.78125rem;
-  color: var(--slate-500);
+  color: var(--text-muted, #64748B);
   line-height: 1.4;
   margin: 0;
 }
@@ -225,8 +225,8 @@
   position: relative;
   padding: 1rem 0.5rem;
   border-radius: 14px;
-  border: 1.5px solid var(--slate-200);
-  background: var(--slate-50);
+  border: 1.5px solid var(--border-light, #E2E8F0);
+  background: #F8FAFC;
   cursor: pointer;
   transition: all var(--transition-fast);
   display: flex;
@@ -238,12 +238,12 @@
 
 .commit-btn strong {
   font-size: 0.95rem;
-  color: var(--navy-900);
+  color: var(--dark-slate, #0A2540);
 }
 
 .commit-btn small {
   font-size: 0.75rem;
-  color: var(--slate-500);
+  color: var(--text-muted, #64748B);
 }
 
 .commit-btn:hover {
@@ -264,7 +264,7 @@
 .pop-badge {
   position: absolute;
   top: -10px;
-  background: var(--navy-900);
+  background: var(--dark-slate, #0A2540);
   color: #FFFFFF;
   font-size: 0.65rem;
   font-weight: 700;
@@ -285,7 +285,7 @@
 
 /* Right Result Card */
 .calculator-result-card {
-  background: linear-gradient(135deg, var(--navy-900) 0%, var(--navy-800) 100%);
+  background: linear-gradient(135deg, var(--dark-slate, #0A2540) 0%, #1E3A5F 100%);
   color: #FFFFFF;
   border-radius: 24px;
   padding: 2.5rem 2rem;
@@ -340,7 +340,7 @@
 
 .strike-rate {
   font-size: 1.25rem;
-  color: var(--slate-400);
+  color: #94A3B8;
   text-decoration: line-through;
   margin-left: 0.5rem;
 }

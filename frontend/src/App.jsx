@@ -22,6 +22,7 @@ import { MediaProvider } from './context/MediaContext';
 import { StatsProvider } from './context/StatsContext';
 import { BoardsProvider } from './context/BoardsContext';
 import { CountriesProvider } from './context/CountriesContext';
+import { PricingProvider } from './context/PricingContext';
 
 function AppContent() {
   const [isDemoOpen, setIsDemoOpen] = useState(false);
@@ -97,8 +98,10 @@ export default function App() {
         <StatsProvider>
           <BoardsProvider>
             <CountriesProvider>
-              <ScrollToTop />
-              <AppContent />
+              <PricingProvider>
+                <ScrollToTop />
+                <AppContent />
+              </PricingProvider>
             </CountriesProvider>
           </BoardsProvider>
         </StatsProvider>

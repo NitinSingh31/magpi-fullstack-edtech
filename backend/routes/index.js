@@ -12,6 +12,7 @@ import statsRoutes from './statsRoutes.js';
 import boardRoutes from './boardRoutes.js';
 import countryRoutes from './countryRoutes.js';
 import facultyRoutes from './facultyRoutes.js';
+import pricingRoutes from './pricingRoutes.js';
 
 const router = Router();
 
@@ -29,5 +30,6 @@ router.use('/stats', statsRoutes);
 router.use('/boards', boardRoutes);
 router.use('/countries', countryRoutes);
 router.use('/faculty', facultyRoutes);
+router.use('/pricing', pricingRoutes);
 
 export default router;
