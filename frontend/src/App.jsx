@@ -21,6 +21,7 @@ import AdminPage from './pages/AdminPage';
 import { MediaProvider } from './context/MediaContext';
 import { StatsProvider } from './context/StatsContext';
 import { BoardsProvider } from './context/BoardsContext';
+import { CountriesProvider } from './context/CountriesContext';
 
 function AppContent() {
   const [isDemoOpen, setIsDemoOpen] = useState(false);
@@ -95,8 +96,10 @@ export default function App() {
       <MediaProvider>
         <StatsProvider>
           <BoardsProvider>
-            <ScrollToTop />
-            <AppContent />
+            <CountriesProvider>
+              <ScrollToTop />
+              <AppContent />
+            </CountriesProvider>
           </BoardsProvider>
         </StatsProvider>
       </MediaProvider>

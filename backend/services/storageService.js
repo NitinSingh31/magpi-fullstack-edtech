@@ -9,6 +9,7 @@ import { AdminCredential } from '../models/AdminCredential.js';
 import { SiteMedia } from '../models/SiteMedia.js';
 import { SiteStat } from '../models/SiteStat.js';
 import { Board } from '../models/Board.js';
+import { Country } from '../models/Country.js';
 import { Leadership } from '../models/Leadership.js';
 import { Testimonial } from '../models/Testimonial.js';
 import { isDatabaseConnected } from '../config/db.js';
@@ -25,6 +26,7 @@ const ADMIN_FILE = path.join(DATA_DIR, 'admin.json');
 const MEDIA_FILE = path.join(DATA_DIR, 'media.json');
 const STATS_FILE = path.join(DATA_DIR, 'stats.json');
 const BOARDS_FILE = path.join(DATA_DIR, 'boards.json');
+const COUNTRIES_FILE = path.join(DATA_DIR, 'countries.json');
 const LEADERSHIP_FILE = path.join(DATA_DIR, 'leadership.json');
 const TESTIMONIALS_FILE = path.join(DATA_DIR, 'testimonials.json');
 
@@ -156,6 +158,21 @@ export const DEFAULT_BOARDS = [
     order: 4,
     isActive: true
   }
+];
+
+export const DEFAULT_COUNTRIES = [
+  { name: 'Australia', code: 'AU', flag: '/assets/psittacus/flag-australia.png', order: 1, isActive: true },
+  { name: 'UAE', code: 'AE', flag: '/assets/psittacus/flag-uae.png', order: 2, isActive: true },
+  { name: 'Canada', code: 'CA', flag: '/assets/psittacus/flag-canada.png', order: 3, isActive: true },
+  { name: 'Singapore', code: 'SG', flag: '/assets/psittacus/flag-singapore.png', order: 4, isActive: true },
+  { name: 'Kuwait', code: 'KW', flag: '/assets/psittacus/flag-kuwait.png', order: 5, isActive: true },
+  { name: 'Netherlands', code: 'NL', flag: '/assets/psittacus/flag-netherlands.png', order: 6, isActive: true },
+  { name: 'India', code: 'IN', flag: '/assets/psittacus/flag-india.png', order: 7, isActive: true },
+  { name: 'USA', code: 'US', flag: '/assets/psittacus/flag-usa.png', order: 8, isActive: true },
+  { name: 'United Kingdom', code: 'GB', flag: '/assets/psittacus/flag-uk.png', order: 9, isActive: true },
+  { name: 'New Zealand', code: 'NZ', flag: '/assets/psittacus/flag-nz.png', order: 10, isActive: true },
+  { name: 'Saudi Arabia', code: 'SA', flag: '/assets/psittacus/flag-saudi.png', order: 11, isActive: true },
+  { name: 'South Africa', code: 'ZA', flag: '/assets/psittacus/flag-southafrica.png', order: 12, isActive: true }
 ];
 
 export const DEFAULT_LEADERSHIP = [
@@ -1136,6 +1153,109 @@ export const storageService = {
         updatedAt: new Date().toISOString()
       }));
       writeLocal(BOARDS_FILE, list);
+      return list;
+    }
+  },
+
+  // --- Global Reach Countries ---
+  async getCountries({ activeOnly = false } = {}) {
+    if (isDatabaseConnected()) {
+      const count = await Country.countDocuments();
+      if (count === 0) {
+        await Country.insertMany(DEFAULT_COUNTRIES);
+      }
+      const query = activeOnly ? { isActive: true } : {};
+      return await Country.find(query).sort({ order: 1, createdAt: 1 }).lean();
+    } else {
+      let list = readLocal(COUNTRIES_FILE);
+      if (!list || list.length === 0) {
+        list = DEFAULT_COUNTRIES.map((c, i) => ({
+          _id: 'cnt_' + (Date.now() + i),
+          ...c,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        }));
+        writeLocal(COUNTRIES_FILE, list);
+      }
+      const filtered = activeOnly ? list.filter(item => item.isActive !== false) : list;
+      return filtered.sort((a, b) => (a.order || 0) - (b.order || 0));
+    }
+  },
+
+  async createCountry(payload) {
+    if (isDatabaseConnected()) {
+      const doc = new Country({
+        ...payload,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+      return await doc.save();
+    } else {
+      const list = readLocal(COUNTRIES_FILE);
+      const newEntry = {
+        _id: 'cnt_' + Date.now(),
+        ...payload,
+        isActive: payload.isActive !== undefined ? Boolean(payload.isActive) : true,
+        order: payload.order !== undefined ? Number(payload.order) : list.length + 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      list.push(newEntry);
+      writeLocal(COUNTRIES_FILE, list);
+      return newEntry;
+    }
+  },
+
+  async updateCountry(id, updateData) {
+    if (isDatabaseConnected() && !id.startsWith('cnt_')) {
+      return await Country.findByIdAndUpdate(
+        id,
+        { $set: { ...updateData, updatedAt: new Date() } },
+        { new: true }
+      ).lean();
+    } else {
+      const list = readLocal(COUNTRIES_FILE);
+      const idx = list.findIndex(c => c._id === id);
+      if (idx !== -1) {
+        list[idx] = {
+          ...list[idx],
+          ...updateData,
+          updatedAt: new Date().toISOString()
+        };
+        writeLocal(COUNTRIES_FILE, list);
+        return list[idx];
+      }
+      return null;
+    }
+  },
+
+  async deleteCountry(id) {
+    if (isDatabaseConnected() && !id.startsWith('cnt_')) {
+      return await Country.findByIdAndDelete(id).lean();
+    } else {
+      let list = readLocal(COUNTRIES_FILE);
+      const exists = list.some(c => c._id === id);
+      if (exists) {
+        list = list.filter(c => c._id !== id);
+        writeLocal(COUNTRIES_FILE, list);
+        return { _id: id };
+      }
+      return null;
+    }
+  },
+
+  async resetCountries() {
+    if (isDatabaseConnected()) {
+      await Country.deleteMany({});
+      return await Country.insertMany(DEFAULT_COUNTRIES);
+    } else {
+      const list = DEFAULT_COUNTRIES.map((c, i) => ({
+        _id: 'cnt_' + (Date.now() + i),
+        ...c,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      }));
+      writeLocal(COUNTRIES_FILE, list);
       return list;
     }
   }

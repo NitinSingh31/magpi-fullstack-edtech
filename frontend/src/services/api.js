@@ -376,6 +376,52 @@ export const api = {
     return request('/boards/reset', {
       method: 'POST'
     });
+  },
+
+  /**
+   * Retrieve global reach countries (optional { activeOnly: true })
+   */
+  async getCountries(params = {}) {
+    const query = params.activeOnly ? '?activeOnly=true' : '';
+    return request(`/countries${query}`);
+  },
+
+  /**
+   * Create a new country (Admin)
+   */
+  async createCountry(countryData) {
+    return request('/countries', {
+      method: 'POST',
+      body: JSON.stringify(countryData)
+    });
+  },
+
+  /**
+   * Update an existing country (Admin)
+   */
+  async updateCountry(id, updateData) {
+    return request(`/countries/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updateData)
+    });
+  },
+
+  /**
+   * Delete a country (Admin)
+   */
+  async deleteCountry(id) {
+    return request(`/countries/${id}`, {
+      method: 'DELETE'
+    });
+  },
+
+  /**
+   * Reset global reach countries back to defaults (Admin)
+   */
+  async resetCountries() {
+    return request('/countries/reset', {
+      method: 'POST'
+    });
   }
 };
 

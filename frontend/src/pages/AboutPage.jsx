@@ -20,6 +20,7 @@ import './PagesCommon.css';
 import './AboutPage.css';
 import api from '../services/api.js';
 import { useSiteStats } from '../context/StatsContext';
+import { useSiteCountries } from '../context/CountriesContext';
 
 const DEFAULT_FACULTY = [
   {
@@ -54,6 +55,7 @@ const DEFAULT_FACULTY = [
 
 export default function AboutPage({ onOpenDemo }) {
   const { getStat } = useSiteStats();
+  const { activeCountries } = useSiteCountries();
   const [facultyMembers, setFacultyMembers] = useState(DEFAULT_FACULTY);
 
   useEffect(() => {
@@ -227,7 +229,7 @@ export default function AboutPage({ onOpenDemo }) {
                   <span>Students Elevated</span>
                 </div>
                 <div className="inspire-stat">
-                  <strong>12+</strong>
+                  <strong>{activeCountries.length}+</strong>
                   <span>Countries Served</span>
                 </div>
               </div>

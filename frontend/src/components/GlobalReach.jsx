@@ -1,22 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Globe } from 'lucide-react';
 import './GlobalReach.css';
-
-const COUNTRIES = [
-  { name: 'Australia', flag: '/assets/psittacus/flag-australia.png' },
-  { name: 'UAE', flag: '/assets/psittacus/flag-uae.png' },
-  { name: 'Canada', flag: '/assets/psittacus/flag-canada.png' },
-  { name: 'Singapore', flag: '/assets/psittacus/flag-singapore.png' },
-  { name: 'Kuwait', flag: '/assets/psittacus/flag-kuwait.png' },
-  { name: 'Netherlands', flag: '/assets/psittacus/flag-netherlands.png' },
-  { name: 'India', flag: '/assets/psittacus/flag-india.png' },
-  { name: 'USA', flag: '/assets/psittacus/flag-usa.png' },
-  { name: 'United Kingdom', flag: '/assets/psittacus/flag-uk.png' },
-  { name: 'New Zealand', flag: '/assets/psittacus/flag-nz.png' },
-  { name: 'Saudi Arabia', flag: '/assets/psittacus/flag-saudi.png' },
-  { name: 'South Africa', flag: '/assets/psittacus/flag-southafrica.png' }
-];
+import { useSiteCountries, resolveCountryFlagUrl } from '../context/CountriesContext';
 
 export default function GlobalReach() {
+  const { activeCountries } = useSiteCountries();
+  const [failedFlags, setFailedFlags] = useState({});
+
   return (
     <section className="psittacus-global-section" id="global">
       <div className="container">
@@ -25,14 +15,29 @@ export default function GlobalReach() {
         </div>
 
         <div className="global-countries-grid">
-          {COUNTRIES.map((c, index) => (
-            <div key={index} className="country-flag-card">
-              <div className="flag-icon-wrap">
-                <img src={c.flag} alt={c.name} className="country-flag-img" />
+          {activeCountries.map((c, index) => {
+            const flagUrl = resolveCountryFlagUrl(c);
+            const flagKey = c._id || c.name || index;
+            const showFallbackIcon = !flagUrl || failedFlags[flagKey];
+
+            return (
+              <div key={flagKey} className="country-flag-card">
+                <div className="flag-icon-wrap">
+                  {showFallbackIcon ? (
+                    <Globe size={22} color="#0072CE" aria-hidden="true" />
+                  ) : (
+                    <img
+                      src={flagUrl}
+                      alt={c.name}
+                      className="country-flag-img"
+                      onError={() => setFailedFlags(prev => ({ ...prev, [flagKey]: true }))}
+                    />
+                  )}
+                </div>
+                <span className="country-flag-name">{c.name}</span>
               </div>
-              <span className="country-flag-name">{c.name}</span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

@@ -45,6 +45,7 @@ import api from '../services/api.js';
 import { useSiteMedia } from '../context/MediaContext';
 import { useSiteStats } from '../context/StatsContext';
 import { useSiteBoards, formatBoardListSentence } from '../context/BoardsContext';
+import { useSiteCountries, lookupCountryIso, resolveCountryFlagUrl } from '../context/CountriesContext';
 
 export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
@@ -102,6 +103,29 @@ export default function AdminPage() {
   });
   const [savingBoard, setSavingBoard] = useState(false);
   const [boardsToast, setBoardsToast] = useState(null);
+
+  // Global Reach Countries Manager Integration
+  const {
+    countries,
+    activeCountries,
+    refreshCountries,
+    createCountry,
+    updateCountry,
+    deleteCountry,
+    resetCountries
+  } = useSiteCountries();
+  const [isCountryModalOpen, setIsCountryModalOpen] = useState(false);
+  const [editingCountry, setEditingCountry] = useState(null);
+  const [countryFormData, setCountryFormData] = useState({
+    name: '',
+    code: '',
+    flag: '',
+    order: 0,
+    isActive: true
+  });
+  const [savingCountry, setSavingCountry] = useState(false);
+  const [uploadingCountryFlag, setUploadingCountryFlag] = useState(false);
+  const [countriesToast, setCountriesToast] = useState(null);
 
   const [bookings, setBookings] = useState([]);
   const [inquiries, setInquiries] = useState([]);
@@ -226,6 +250,9 @@ export default function AdminPage() {
       }
       if (typeof refreshBoards === 'function') {
         refreshBoards();
+      }
+      if (typeof refreshCountries === 'function') {
+        refreshCountries();
       }
     } catch (err) {
       console.warn('Backend not reachable:', err);
@@ -729,6 +756,11 @@ export default function AdminPage() {
       boards.forEach(b => {
         csvContent += `"${b.name || ''}","${(b.description || '').replace(/"/g, '""')}","${b.order || 0}","${b.isActive !== false ? 'Visible' : 'Hidden'}"\n`;
       });
+    } else if (activeTab === 'countries') {
+      csvContent += "Name,ISO Code,Flag URL,Order,Status\n";
+      countries.forEach(c => {
+        csvContent += `"${c.name || ''}","${c.code || ''}","${resolveCountryFlagUrl(c)}","${c.order || 0}","${c.isActive !== false ? 'Visible' : 'Hidden'}"\n`;
+      });
     }
 
     const encodedUri = encodeURI(csvContent);
@@ -800,7 +832,157 @@ export default function AdminPage() {
     t.quote?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  // Filter Media Slots
+  // Filter Global Reach Countries
+  const filteredCountries = countries.filter(c => {
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.toLowerCase();
+    return (
+      c.name?.toLowerCase().includes(q) ||
+      c.code?.toLowerCase().includes(q)
+    );
+  });
+
+  const showCountriesToast = (type, message) => {
+    setCountriesToast({ type, message });
+    setTimeout(() => setCountriesToast(null), 4000);
+  };
+
+  const handleOpenAddCountry = () => {
+    setEditingCountry(null);
+    setCountryFormData({
+      name: '',
+      code: '',
+      flag: '',
+      order: countries.length + 1,
+      isActive: true
+    });
+    setIsCountryModalOpen(true);
+  };
+
+  const handleOpenEditCountry = (country) => {
+    setEditingCountry(country);
+    setCountryFormData({
+      name: country.name || '',
+      code: country.code || lookupCountryIso(country.name).toUpperCase(),
+      flag: country.flag || '',
+      order: country.order || 1,
+      isActive: country.isActive !== false
+    });
+    setIsCountryModalOpen(true);
+  };
+
+  const handleCountryNameChange = (val) => {
+    const detectedIso = lookupCountryIso(val).toUpperCase();
+    setCountryFormData(prev => ({
+      ...prev,
+      name: val,
+      code: prev.code && prev.code.length === 2 && !lookupCountryIso(prev.name)
+        ? prev.code
+        : (detectedIso || prev.code)
+    }));
+  };
+
+  const handleCountryFlagUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Please upload a valid image file (PNG, JPG, WebP, SVG).');
+      return;
+    }
+    setUploadingCountryFlag(true);
+    compressImage(file)
+      .then(compressedUrl => {
+        setCountryFormData(prev => ({ ...prev, flag: compressedUrl }));
+      })
+      .catch(err => {
+        alert('Failed to process flag image: ' + err.message);
+      })
+      .finally(() => {
+        setUploadingCountryFlag(false);
+        e.target.value = '';
+      });
+  };
+
+  const handleSaveCountry = async (e) => {
+    e.preventDefault();
+    if (!countryFormData.name.trim()) {
+      alert('Please enter a country name (e.g. Germany, Qatar, Japan).');
+      return;
+    }
+
+    const cleanName = countryFormData.name.trim();
+    const cleanCode = (countryFormData.code || lookupCountryIso(cleanName)).trim().toUpperCase().slice(0, 4);
+    const resolvedFlag = resolveCountryFlagUrl({
+      name: cleanName,
+      code: cleanCode,
+      flag: countryFormData.flag
+    });
+
+    setSavingCountry(true);
+    try {
+      if (editingCountry) {
+        await updateCountry(editingCountry._id, {
+          name: cleanName,
+          code: cleanCode,
+          flag: resolvedFlag,
+          order: Number(countryFormData.order) || 0,
+          isActive: Boolean(countryFormData.isActive)
+        });
+        showCountriesToast('success', `Country "${cleanName}" updated and live on website.`);
+      } else {
+        await createCountry({
+          name: cleanName,
+          code: cleanCode,
+          flag: resolvedFlag,
+          order: Number(countryFormData.order) || countries.length + 1,
+          isActive: Boolean(countryFormData.isActive)
+        });
+        showCountriesToast('success', `Country "${cleanName}" added and live on website.`);
+      }
+      setIsCountryModalOpen(false);
+    } catch (err) {
+      alert('Failed to save country: ' + err.message);
+    } finally {
+      setSavingCountry(false);
+    }
+  };
+
+  const handleToggleCountryStatus = async (country) => {
+    const nextStatus = country.isActive === false;
+    try {
+      await updateCountry(country._id, { isActive: nextStatus });
+      showCountriesToast('success', `"${country.name}" is now ${nextStatus ? 'visible' : 'hidden'} on website.`);
+    } catch (err) {
+      alert('Failed to update country visibility: ' + err.message);
+    }
+  };
+
+  const handleDeleteCountry = async (country) => {
+    if (!window.confirm(`Are you sure you want to remove "${country.name}" from Global Reach?`)) {
+      return;
+    }
+    try {
+      await deleteCountry(country._id);
+      showCountriesToast('success', `Removed "${country.name}" from Global Reach.`);
+    } catch (err) {
+      alert('Failed to remove country: ' + err.message);
+    }
+  };
+
+  const handleResetCountries = async () => {
+    if (!window.confirm('Reset all countries back to the default 12 countries?')) {
+      return;
+    }
+    setSavingCountry(true);
+    try {
+      await resetCountries();
+      showCountriesToast('success', 'Countries reset to defaults.');
+    } catch (err) {
+      showCountriesToast('error', 'Failed to reset countries: ' + err.message);
+    } finally {
+      setSavingCountry(false);
+    }
+  };
   const filteredMedia = mediaItems.filter(m => {
     const matchesSection = mediaSectionFilter === 'all' || m.section === mediaSectionFilter;
     const matchesSearch = !searchTerm || 
@@ -1386,6 +1568,14 @@ export default function AdminPage() {
                   <span>Global Boards</span>
                   <span className="tab-badge">{boards.length}</span>
                 </button>
+                <button 
+                  className={`tab-pill-btn ${activeTab === 'countries' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('countries')}
+                >
+                  <MapPin size={16} />
+                  <span>Global Reach</span>
+                  <span className="tab-badge">{countries.length}</span>
+                </button>
               </div>
 
               {activeTab === 'bookings' && (
@@ -1440,7 +1630,9 @@ export default function AdminPage() {
                                   ? "Search stats by label, value, or key..."
                                   : activeTab === 'boards'
                                     ? "Search academic boards by name or description..."
-                                    : "Search media slots by title, section, key..."
+                                    : activeTab === 'countries'
+                                      ? "Search countries by name or ISO code..."
+                                      : "Search media slots by title, section, key..."
                   }
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
@@ -1467,7 +1659,9 @@ export default function AdminPage() {
                                   ? filteredStats.length
                                   : activeTab === 'boards'
                                     ? filteredBoards.length
-                                    : filteredMedia.length}
+                                    : activeTab === 'countries'
+                                      ? filteredCountries.length
+                                      : filteredMedia.length}
                   </strong> records
                 </div>
 
@@ -1503,6 +1697,12 @@ export default function AdminPage() {
                 {activeTab === 'boards' && (
                   <button onClick={handleOpenAddBoard} className="btn-add-opening">
                     <Plus size={16} /> <span>Add New Board</span>
+                  </button>
+                )}
+
+                {activeTab === 'countries' && (
+                  <button onClick={handleOpenAddCountry} className="btn-add-opening">
+                    <Plus size={16} /> <span>Add Country</span>
                   </button>
                 )}
               </div>
@@ -2301,6 +2501,140 @@ export default function AdminPage() {
                     </button>
                   </div>
                 </div>
+              ) : activeTab === 'countries' ? (
+                /* GLOBAL REACH COUNTRIES MANAGER TAB */
+                <div className="admin-media-manager-wrap">
+                  <div className="admin-media-intro-banner">
+                    <div className="media-intro-text">
+                      <h4>Self-Serve &ldquo;Our Students Across The Globe&rdquo; Country Manager</h4>
+                      <p>
+                        Add or remove countries displayed in the Global Reach flag grid and About Us counter
+                        ({activeCountries.length}+ Countries Served). Flags auto-detect by country name or ISO code,
+                        or you can upload a custom flag image.
+                      </p>
+                    </div>
+                    {countriesToast && (
+                      <div className={`media-inline-toast ${countriesToast.type}`}>
+                        {countriesToast.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+                        <span>{countriesToast.message}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {filteredCountries.length === 0 ? (
+                    <div className="admin-state-view">
+                      <MapPin size={36} color="#94A3B8" />
+                      <p>No countries found matching your search.</p>
+                      <button onClick={handleOpenAddCountry} className="btn-add-opening" style={{ marginTop: '0.75rem' }}>
+                        <Plus size={16} /> <span>Add First Country</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="admin-stats-grid">
+                      {filteredCountries.map((country) => {
+                        const flagUrl = resolveCountryFlagUrl(country);
+                        return (
+                          <div key={country._id} className="admin-lead-row-card" style={{ padding: '1rem 1.15rem' }}>
+                            <div className="lead-row-header" style={{ marginBottom: 0 }}>
+                              <div className="lead-row-user" style={{ gap: '0.75rem' }}>
+                                <div
+                                  style={{
+                                    width: '44px',
+                                    height: '32px',
+                                    borderRadius: '6px',
+                                    background: '#F8FAFC',
+                                    border: '1px solid #E2E8F0',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    overflow: 'hidden',
+                                    flexShrink: 0
+                                  }}
+                                >
+                                  {flagUrl ? (
+                                    <img
+                                      src={flagUrl}
+                                      alt={country.name}
+                                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                      onError={(e) => { e.target.style.display = 'none'; }}
+                                    />
+                                  ) : (
+                                    <Globe size={18} color="#0072CE" />
+                                  )}
+                                </div>
+                                <div>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                                    <span className="lead-user-name">{country.name}</span>
+                                    {country.code && (
+                                      <span className="lead-date-stamp" style={{ marginLeft: 0 }}>
+                                        {country.code}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.25rem' }}>
+                                    <span className={`lead-ref-pill ${country.isActive !== false ? 'active-pill' : 'paused-pill'}`}>
+                                      {country.isActive !== false ? '● Visible' : '○ Hidden'}
+                                    </span>
+                                    {country.order !== undefined && (
+                                      <span className="lead-date-stamp" style={{ marginLeft: 0 }}>
+                                        #{country.order}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="job-card-actions">
+                                <button
+                                  onClick={() => handleToggleCountryStatus(country)}
+                                  className={`btn-action-icon ${country.isActive !== false ? 'btn-active' : 'btn-paused'}`}
+                                  title={country.isActive !== false ? 'Hide from website' : 'Show on website'}
+                                >
+                                  {country.isActive !== false ? <Eye size={15} /> : <EyeOff size={15} />}
+                                </button>
+                                <button
+                                  onClick={() => handleOpenEditCountry(country)}
+                                  className="btn-action-icon btn-edit"
+                                  title="Edit Country"
+                                >
+                                  <Edit2 size={15} />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteCountry(country)}
+                                  className="btn-action-icon btn-delete"
+                                  title="Remove Country"
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div className="admin-stats-footer-actions">
+                    <button
+                      type="button"
+                      onClick={handleResetCountries}
+                      disabled={savingCountry}
+                      className="btn-media-reset"
+                    >
+                      <RotateCcw size={14} />
+                      <span>Reset to Default Countries</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleOpenAddCountry}
+                      className="btn-add-opening"
+                    >
+                      <Plus size={16} />
+                      <span>Add Country</span>
+                    </button>
+                  </div>
+                </div>
               ) : (
                 /* PARENT REVIEWS / TESTIMONIALS TAB */
                 filteredTestimonials.length === 0 ? (
@@ -2840,6 +3174,152 @@ export default function AdminPage() {
                 >
                   {savingBoard ? <RefreshCw size={16} className="spinning-icon" /> : <Sparkles size={16} />}
                   <span>{editingBoard ? 'Update Board' : 'Save Board'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Country Add / Edit Modal */}
+      {isCountryModalOpen && (
+        <div className="career-modal-backdrop" onClick={() => setIsCountryModalOpen(false)}>
+          <div className="career-modal-dialog" onClick={e => e.stopPropagation()}>
+            <div className="career-modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                <MapPin size={20} color="#0072CE" />
+                <h3>{editingCountry ? 'Edit Country' : 'Add Country to Global Reach'}</h3>
+              </div>
+              <button
+                onClick={() => setIsCountryModalOpen(false)}
+                className="career-modal-close-btn"
+                aria-label="Close modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCountry} className="career-form-grid">
+              <div className="career-form-row">
+                <div className="form-group">
+                  <label>Country Name *</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={60}
+                    placeholder="e.g. Germany, Qatar, Japan, Malaysia"
+                    value={countryFormData.name}
+                    onChange={e => handleCountryNameChange(e.target.value)}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>2-Letter Country Code (Optional)</label>
+                  <input
+                    type="text"
+                    maxLength={4}
+                    placeholder="e.g. DE, QA, JP (auto-detected)"
+                    value={countryFormData.code}
+                    onChange={e => setCountryFormData({ ...countryFormData, code: e.target.value.toUpperCase() })}
+                  />
+                  <span style={{ fontSize: '0.74rem', color: '#94A3B8' }}>
+                    Used to auto-fetch the country flag if no custom image is set.
+                  </span>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Country Flag Preview &amp; Image</label>
+                <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '0.5rem' }}>
+                  <div
+                    style={{
+                      width: '56px',
+                      height: '40px',
+                      borderRadius: '8px',
+                      border: '1.5px solid #CBD5E1',
+                      background: '#F8FAFC',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      overflow: 'hidden',
+                      flexShrink: 0
+                    }}
+                  >
+                    {resolveCountryFlagUrl(countryFormData) ? (
+                      <img
+                        src={resolveCountryFlagUrl(countryFormData)}
+                        alt="Flag preview"
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        onError={(e) => { e.target.style.display = 'none'; }}
+                      />
+                    ) : (
+                      <Globe size={20} color="#0072CE" />
+                    )}
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <label className="btn-career-act" style={{ display: 'inline-flex', cursor: 'pointer', padding: '0.45rem 0.9rem', background: '#EFF6FF', color: '#0072CE', borderColor: '#BFDBFE' }}>
+                      <UploadCloud size={15} />
+                      <span>{uploadingCountryFlag ? 'Processing...' : 'Upload Custom Flag'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleCountryFlagUpload}
+                        style={{ display: 'none' }}
+                        disabled={uploadingCountryFlag}
+                      />
+                    </label>
+                    <p style={{ margin: '0.35rem 0 0', fontSize: '0.75rem', color: '#64748B' }}>
+                      Leave URL blank to auto-use the detected country flag, or paste a flag image URL below:
+                    </p>
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Optional custom flag URL (e.g. https://flagcdn.com/w80/de.png)"
+                  value={countryFormData.flag}
+                  onChange={e => setCountryFormData({ ...countryFormData, flag: e.target.value })}
+                />
+              </div>
+
+              <div className="career-form-row">
+                <div className="form-group">
+                  <label>Display Priority Order</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="999"
+                    value={countryFormData.order}
+                    onChange={e => setCountryFormData({ ...countryFormData, order: parseInt(e.target.value, 10) || 0 })}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Website Visibility</label>
+                  <select
+                    value={countryFormData.isActive ? 'active' : 'hidden'}
+                    onChange={e => setCountryFormData({ ...countryFormData, isActive: e.target.value === 'active' })}
+                  >
+                    <option value="active">Active (Visible on Website)</option>
+                    <option value="hidden">Hidden / Draft</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="career-modal-actions">
+                <button
+                  type="button"
+                  onClick={() => setIsCountryModalOpen(false)}
+                  className="btn-modal-cancel"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-modal-save"
+                  disabled={savingCountry || uploadingCountryFlag}
+                >
+                  {savingCountry ? <RefreshCw size={16} className="spinning-icon" /> : <Sparkles size={16} />}
+                  <span>{editingCountry ? 'Update Country' : 'Add Country'}</span>
                 </button>
               </div>
             </form>

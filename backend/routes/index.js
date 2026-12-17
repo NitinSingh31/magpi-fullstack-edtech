@@ -10,6 +10,7 @@ import leadershipRoutes from './leadershipRoutes.js';
 import testimonialRoutes from './testimonialRoutes.js';
 import statsRoutes from './statsRoutes.js';
 import boardRoutes from './boardRoutes.js';
+import countryRoutes from './countryRoutes.js';
 
 const router = Router();
 
@@ -25,5 +26,6 @@ router.use('/leadership', leadershipRoutes);
 router.use('/testimonials', testimonialRoutes);
 router.use('/stats', statsRoutes);
 router.use('/boards', boardRoutes);
+router.use('/countries', countryRoutes);
 
 export default router;
