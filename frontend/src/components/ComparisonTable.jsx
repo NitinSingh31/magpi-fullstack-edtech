@@ -34,7 +34,7 @@ export default function ComparisonTable() {
     <section className="psittacus-comparison-section" id="comparison">
       <div className="container">
         <div className="psittacus-header">
-          <h2 className="psittacus-title">Magπ Online Tuition VS Traditional Offline Tution</h2>
+          <h2 className="psittacus-title">Magπ Online Tuition VS Traditional Offline Tuition</h2>
         </div>
 
         <div className="psittacus-table-container">

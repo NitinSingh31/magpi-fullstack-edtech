@@ -34,7 +34,7 @@ export default function Footer() {
             <ul className="footer-nav-list">
               <li><Link to="/">Home</Link></li>
               <li><Link to="/about-us">About Us</Link></li>
-              <li><Link to="/online-tuition">Online Tution</Link></li>
+              <li><Link to="/online-tuition">Online Tuition</Link></li>
               <li><Link to="/contact-us">Contact Us</Link></li>
             </ul>
           </div>

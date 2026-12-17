@@ -27,7 +27,7 @@ export default function HomePage({ onOpenDemo }) {
       {/* 5. What We Offer? */}
       <WhatWeOffer />
 
-      {/* 6. Comparison: Magπ Online Tuition VS Traditional Offline Tution */}
+      {/* 6. Comparison: Magπ Online Tuition VS Traditional Offline Tuition */}
       <ComparisonTable onOpenDemo={onOpenDemo} />
 
       {/* 7. What Parents & Students Say About Magπ */}
