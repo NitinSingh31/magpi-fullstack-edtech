@@ -303,6 +303,33 @@ export const api = {
     return request(`/testimonials/${id}`, {
       method: 'DELETE'
     });
+  },
+
+  /**
+   * Retrieve homepage site statistics (Public)
+   */
+  async getSiteStats() {
+    return request('/stats');
+  },
+
+  /**
+   * Update homepage site statistics (Admin)
+   */
+  async updateSiteStats(stats) {
+    return request('/stats', {
+      method: 'PUT',
+      body: JSON.stringify({ stats })
+    });
+  },
+
+  /**
+   * Reset homepage site statistics back to defaults (Admin)
+   */
+  async resetSiteStats(key = null) {
+    return request('/stats/reset', {
+      method: 'POST',
+      body: JSON.stringify(key ? { key } : {})
+    });
   }
 };
 

@@ -1897,3 +1897,118 @@
   border-top: 1px solid #F1F5F9;
 }
 
+/* ==========================================================================
+   Self-Serve Site Statistics Manager
+   ========================================================================== */
+.admin-stats-preview-box {
+  background: #0F172A;
+  border-radius: 14px;
+  padding: 1.35rem 1.75rem;
+  margin-bottom: 1.75rem;
+  color: #FFFFFF;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+}
+
+.stats-preview-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94A3B8;
+  margin-bottom: 0.9rem;
+}
+
+.stats-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 2.25rem;
+  flex-wrap: wrap;
+}
+
+.stats-preview-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.stats-preview-num {
+  font-size: 2rem;
+  font-weight: 800;
+  color: #38BDF8;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.stats-preview-label {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #FFFFFF;
+  margin-top: 0.25rem;
+}
+
+.stats-preview-sep {
+  width: 1px;
+  height: 48px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.admin-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.5rem;
+}
+
+.admin-stat-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.admin-stat-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.admin-stat-field label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #1E293B;
+}
+
+.admin-stat-field input {
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  border: 1.5px solid #CBD5E1;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #0F172A;
+  background: #FFFFFF;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.admin-stat-field input:focus {
+  outline: none;
+  border-color: #0072CE;
+  box-shadow: 0 0 0 3px rgba(0, 114, 206, 0.12);
+}
+
+.admin-stat-hint {
+  font-size: 0.74rem;
+  color: #64748B;
+}
+
+.admin-stats-footer-actions {
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #E2E8F0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+

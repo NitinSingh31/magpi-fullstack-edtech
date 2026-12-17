@@ -19,6 +19,7 @@ import CareersPage from './pages/CareersPage';
 import ContactPage from './pages/ContactPage';
 import AdminPage from './pages/AdminPage';
 import { MediaProvider } from './context/MediaContext';
+import { StatsProvider } from './context/StatsContext';
 
 function AppContent() {
   const [isDemoOpen, setIsDemoOpen] = useState(false);
@@ -91,8 +92,10 @@ export default function App() {
   return (
     <BrowserRouter>
       <MediaProvider>
-        <ScrollToTop />
-        <AppContent />
+        <StatsProvider>
+          <ScrollToTop />
+          <AppContent />
+        </StatsProvider>
       </MediaProvider>
     </BrowserRouter>
   );

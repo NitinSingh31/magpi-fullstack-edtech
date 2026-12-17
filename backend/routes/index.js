@@ -8,6 +8,7 @@ import applicationRoutes from './applicationRoutes.js';
 import mediaRoutes from './mediaRoutes.js';
 import leadershipRoutes from './leadershipRoutes.js';
 import testimonialRoutes from './testimonialRoutes.js';
+import statsRoutes from './statsRoutes.js';
 
 const router = Router();
 
@@ -21,5 +22,6 @@ router.use('/applications', applicationRoutes);
 router.use('/media', mediaRoutes);
 router.use('/leadership', leadershipRoutes);
 router.use('/testimonials', testimonialRoutes);
+router.use('/stats', statsRoutes);
 
 export default router;

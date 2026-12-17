@@ -36,11 +36,13 @@ import {
   RotateCcw,
   GraduationCap,
   MessageSquareQuote,
-  Star
+  Star,
+  BarChart3
 } from 'lucide-react';
 import './AdminPage.css';
 import api from '../services/api.js';
 import { useSiteMedia } from '../context/MediaContext';
+import { useSiteStats } from '../context/StatsContext';
 
 export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
@@ -71,6 +73,12 @@ export default function AdminPage() {
   const [uploadingMediaKey, setUploadingMediaKey] = useState(null);
   const [mediaUrlInputs, setMediaUrlInputs] = useState({});
   const [mediaToast, setMediaToast] = useState(null);
+
+  // Site Stats Manager Integration
+  const { statsItems, updateStats, resetStats, refreshStats } = useSiteStats();
+  const [statsDraft, setStatsDraft] = useState({});
+  const [savingStats, setSavingStats] = useState(false);
+  const [statsToast, setStatsToast] = useState(null);
 
   const [bookings, setBookings] = useState([]);
   const [inquiries, setInquiries] = useState([]);
@@ -186,9 +194,12 @@ export default function AdminPage() {
         setTestimonials(testimonialsRes.value.data || []);
       }
 
-      // Refresh dynamic media slots
+      // Refresh dynamic media & site stats
       if (typeof refreshMedia === 'function') {
         refreshMedia();
+      }
+      if (typeof refreshStats === 'function') {
+        refreshStats();
       }
     } catch (err) {
       console.warn('Backend not reachable:', err);
@@ -223,6 +234,19 @@ export default function AdminPage() {
       fetchData();
     }
   }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (Array.isArray(statsItems) && statsItems.length > 0) {
+      const nextDraft = {};
+      statsItems.forEach(item => {
+        nextDraft[item.key] = {
+          value: item.value || '',
+          label: item.label || ''
+        };
+      });
+      setStatsDraft(nextDraft);
+    }
+  }, [statsItems]);
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
@@ -669,6 +693,11 @@ export default function AdminPage() {
       mediaItems.forEach(m => {
         csvContent += `"${m.key}","${m.label}","${m.section}","${m.isCustom ? 'Custom Upload' : 'Default'}","${m.activeUrl}","${m.updatedAt ? new Date(m.updatedAt).toISOString() : ''}"\n`;
       });
+    } else if (activeTab === 'stats') {
+      csvContent += "Key,Value,Label,Default Value,Default Label,Status,Last Updated\n";
+      statsItems.forEach(s => {
+        csvContent += `"${s.key}","${s.value}","${s.label}","${s.defaultValue}","${s.defaultLabel}","${s.isCustom ? 'Custom' : 'Default'}","${s.updatedAt ? new Date(s.updatedAt).toISOString() : ''}"\n`;
+      });
     }
 
     const encodedUri = encodeURI(csvContent);
@@ -750,6 +779,77 @@ export default function AdminPage() {
       m.section?.toLowerCase().includes(searchTerm.toLowerCase());
     return matchesSection && matchesSearch;
   });
+
+  // Filter Site Stats
+  const filteredStats = statsItems.filter(s => {
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.toLowerCase();
+    return (
+      s.key?.toLowerCase().includes(q) ||
+      s.label?.toLowerCase().includes(q) ||
+      s.value?.toLowerCase().includes(q) ||
+      s.description?.toLowerCase().includes(q)
+    );
+  });
+
+  const showStatsToast = (type, message) => {
+    setStatsToast({ type, message });
+    setTimeout(() => setStatsToast(null), 4000);
+  };
+
+  const handleStatDraftChange = (key, field, val) => {
+    setStatsDraft(prev => ({
+      ...prev,
+      [key]: {
+        ...(prev[key] || {}),
+        [field]: val
+      }
+    }));
+  };
+
+  const handleSaveAllStats = async (e) => {
+    if (e) e.preventDefault();
+    const payload = statsItems.map(item => {
+      const draft = statsDraft[item.key] || {};
+      return {
+        key: item.key,
+        value: String(draft.value ?? item.value).trim(),
+        label: String(draft.label ?? item.label).trim()
+      };
+    });
+
+    const invalid = payload.find(p => !p.value || !p.label);
+    if (invalid) {
+      showStatsToast('error', `Value and label for "${invalid.key}" cannot be empty.`);
+      return;
+    }
+
+    setSavingStats(true);
+    try {
+      await updateStats(payload);
+      showStatsToast('success', 'Statistics published! Updated live on the homepage & About Us page.');
+    } catch (err) {
+      showStatsToast('error', 'Failed to update statistics: ' + err.message);
+    } finally {
+      setSavingStats(false);
+    }
+  };
+
+  const handleResetStat = async (key = null) => {
+    const label = key ? `"${key}"` : 'all site statistics';
+    if (!window.confirm(`Reset ${label} back to default values?`)) {
+      return;
+    }
+    setSavingStats(true);
+    try {
+      await resetStats(key);
+      showStatsToast('success', key ? `Reset "${key}" to default.` : 'All site statistics reset to defaults.');
+    } catch (err) {
+      showStatsToast('error', 'Failed to reset statistics: ' + err.message);
+    } finally {
+      setSavingStats(false);
+    }
+  };
 
   const showMediaToast = (type, message) => {
     setMediaToast({ type, message });
@@ -1131,6 +1231,14 @@ export default function AdminPage() {
                   <span>Parent Reviews</span>
                   <span className="tab-badge">{testimonials.length}</span>
                 </button>
+                <button 
+                  className={`tab-pill-btn ${activeTab === 'stats' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('stats')}
+                >
+                  <BarChart3 size={16} />
+                  <span>Site Stats</span>
+                  <span className="tab-badge">{statsItems.length}</span>
+                </button>
               </div>
 
               {activeTab === 'bookings' && (
@@ -1181,7 +1289,9 @@ export default function AdminPage() {
                               ? "Search leaders by name, designation, credentials, subjects..."
                               : activeTab === 'testimonials'
                                 ? "Search reviews by parent name, role, quote content..."
-                                : "Search media slots by title, section, key..."
+                                : activeTab === 'stats'
+                                  ? "Search stats by label, value, or key..."
+                                  : "Search media slots by title, section, key..."
                   }
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
@@ -1204,7 +1314,9 @@ export default function AdminPage() {
                               ? filteredLeadership.length
                               : activeTab === 'testimonials'
                                 ? filteredTestimonials.length
-                                : filteredMedia.length}
+                                : activeTab === 'stats'
+                                  ? filteredStats.length
+                                  : filteredMedia.length}
                   </strong> records
                 </div>
 
@@ -1223,6 +1335,17 @@ export default function AdminPage() {
                 {activeTab === 'testimonials' && (
                   <button onClick={handleOpenAddTestimonial} className="btn-add-opening">
                     <Plus size={16} /> <span>Add New Review</span>
+                  </button>
+                )}
+
+                {activeTab === 'stats' && (
+                  <button
+                    type="button"
+                    onClick={handleSaveAllStats}
+                    disabled={savingStats}
+                    className="btn-add-opening"
+                  >
+                    <Check size={16} /> <span>{savingStats ? 'Publishing...' : 'Save & Publish Stats'}</span>
                   </button>
                 )}
               </div>
@@ -1738,6 +1861,169 @@ export default function AdminPage() {
                     ))}
                   </div>
                 )
+              ) : activeTab === 'stats' ? (
+                /* SITE STATS MANAGER TAB */
+                <div className="admin-media-manager-wrap">
+                  <div className="admin-media-intro-banner">
+                    <div className="media-intro-text">
+                      <h4>Self-Serve Homepage Statistics Manager</h4>
+                      <p>
+                        Update the Students, Teachers, and Courses counters shown on the homepage banner and About Us page.
+                        Changes save to your backend and go live immediately across the website.
+                      </p>
+                    </div>
+                    {statsToast && (
+                      <div className={`media-inline-toast ${statsToast.type}`}>
+                        {statsToast.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+                        <span>{statsToast.message}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Live Preview Strip */}
+                  <div className="admin-stats-preview-box">
+                    <div className="stats-preview-tag">Live Website Banner Preview</div>
+                    <div className="stats-preview-row">
+                      {statsItems.map((item, idx) => {
+                        const draft = statsDraft[item.key] || item;
+                        return (
+                          <React.Fragment key={item.key}>
+                            {idx > 0 && <div className="stats-preview-sep" />}
+                            <div className="stats-preview-item">
+                              <span className="stats-preview-num">{draft.value || item.defaultValue}</span>
+                              <span className="stats-preview-label">{draft.label || item.defaultLabel}</span>
+                            </div>
+                          </React.Fragment>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleSaveAllStats}>
+                    {filteredStats.length === 0 ? (
+                      <div className="admin-state-view">
+                        <BarChart3 size={36} color="#94A3B8" />
+                        <p>No statistics match your search filter.</p>
+                      </div>
+                    ) : (
+                      <div className="admin-stats-grid">
+                        {filteredStats.map((stat) => {
+                          const draft = statsDraft[stat.key] || { value: stat.value, label: stat.label };
+                          const isModifiedFromDefault =
+                            stat.isCustom ||
+                            (draft.value ?? '') !== stat.defaultValue ||
+                            (draft.label ?? '') !== stat.defaultLabel;
+
+                          return (
+                            <div key={stat.key} className={`admin-media-card ${stat.isCustom ? 'custom-active' : ''}`}>
+                              <div className="media-card-top">
+                                <div className="media-card-title-group">
+                                  <span className="media-card-section-tag">Stat Counter • {stat.key}</span>
+                                  <h4 className="media-card-label">{stat.defaultLabel}</h4>
+                                </div>
+                                <span className={`media-status-badge ${stat.isCustom ? 'custom' : 'default'}`}>
+                                  {stat.isCustom ? (
+                                    <>
+                                      <Check size={12} /> Custom Active
+                                    </>
+                                  ) : (
+                                    'Default'
+                                  )}
+                                </span>
+                              </div>
+
+                              <p className="media-card-desc" style={{ marginBottom: '1rem' }}>
+                                {stat.description}
+                              </p>
+
+                              <div className="admin-stat-fields">
+                                <div className="admin-stat-field">
+                                  <label htmlFor={`stat-val-${stat.key}`}>Display Number / Value *</label>
+                                  <input
+                                    id={`stat-val-${stat.key}`}
+                                    type="text"
+                                    maxLength={40}
+                                    required
+                                    placeholder={stat.defaultValue}
+                                    value={draft.value ?? ''}
+                                    onChange={(e) => handleStatDraftChange(stat.key, 'value', e.target.value)}
+                                    disabled={savingStats}
+                                  />
+                                  <span className="admin-stat-hint">Default: {stat.defaultValue}</span>
+                                </div>
+
+                                <div className="admin-stat-field">
+                                  <label htmlFor={`stat-lbl-${stat.key}`}>Display Title / Label *</label>
+                                  <input
+                                    id={`stat-lbl-${stat.key}`}
+                                    type="text"
+                                    maxLength={80}
+                                    required
+                                    placeholder={stat.defaultLabel}
+                                    value={draft.label ?? ''}
+                                    onChange={(e) => handleStatDraftChange(stat.key, 'label', e.target.value)}
+                                    disabled={savingStats}
+                                  />
+                                  <span className="admin-stat-hint">Default: {stat.defaultLabel}</span>
+                                </div>
+                              </div>
+
+                              {isModifiedFromDefault && (
+                                <div className="media-card-actions" style={{ marginTop: '1rem' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleResetStat(stat.key)}
+                                    disabled={savingStats}
+                                    className="btn-media-reset"
+                                  >
+                                    <RotateCcw size={13} />
+                                    <span>Reset to Default</span>
+                                  </button>
+                                </div>
+                              )}
+
+                              {stat.updatedAt && (
+                                <div className="media-card-timestamp">
+                                  Last updated: {new Date(stat.updatedAt).toLocaleDateString()} at {new Date(stat.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <div className="admin-stats-footer-actions">
+                      <button
+                        type="button"
+                        onClick={() => handleResetStat(null)}
+                        disabled={savingStats}
+                        className="btn-media-reset"
+                      >
+                        <RotateCcw size={14} />
+                        <span>Reset All to Defaults</span>
+                      </button>
+
+                      <button
+                        type="submit"
+                        disabled={savingStats}
+                        className="btn-add-opening"
+                      >
+                        {savingStats ? (
+                          <>
+                            <RefreshCw size={15} className="spinning-icon" />
+                            <span>Publishing...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Check size={16} />
+                            <span>Save &amp; Publish All Stats</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                </div>
               ) : (
                 /* PARENT REVIEWS / TESTIMONIALS TAB */
                 filteredTestimonials.length === 0 ? (

@@ -7,6 +7,7 @@ import { CareerOpening } from '../models/CareerOpening.js';
 import { FacultyApplication } from '../models/FacultyApplication.js';
 import { AdminCredential } from '../models/AdminCredential.js';
 import { SiteMedia } from '../models/SiteMedia.js';
+import { SiteStat } from '../models/SiteStat.js';
 import { Leadership } from '../models/Leadership.js';
 import { Testimonial } from '../models/Testimonial.js';
 import { isDatabaseConnected } from '../config/db.js';
@@ -21,6 +22,7 @@ const CAREERS_FILE = path.join(DATA_DIR, 'careers.json');
 const APPLICATIONS_FILE = path.join(DATA_DIR, 'applications.json');
 const ADMIN_FILE = path.join(DATA_DIR, 'admin.json');
 const MEDIA_FILE = path.join(DATA_DIR, 'media.json');
+const STATS_FILE = path.join(DATA_DIR, 'stats.json');
 const LEADERSHIP_FILE = path.join(DATA_DIR, 'leadership.json');
 const TESTIMONIALS_FILE = path.join(DATA_DIR, 'testimonials.json');
 
@@ -94,6 +96,36 @@ export const DEFAULT_MEDIA_ITEMS = [
     section: 'Skill Courses',
     description: 'Banner for Mental Math, Olympiads, and Critical Thinking.',
     defaultUrl: '/assets/psittacus/course-reasoning.jpg'
+  }
+];
+
+export const DEFAULT_SITE_STATS = [
+  {
+    key: 'students',
+    value: '12.5K+',
+    label: 'Total Students',
+    defaultValue: '12.5K+',
+    defaultLabel: 'Total Students',
+    description: 'Total students counter displayed on the homepage stats bar and About Us page.',
+    order: 1
+  },
+  {
+    key: 'teachers',
+    value: '250+',
+    label: 'Total Teachers',
+    defaultValue: '250+',
+    defaultLabel: 'Total Teachers',
+    description: 'Total teachers/faculty counter displayed on the homepage stats bar.',
+    order: 2
+  },
+  {
+    key: 'courses',
+    value: '50+',
+    label: 'Total Courses',
+    defaultValue: '50+',
+    defaultLabel: 'Total Courses',
+    description: 'Total courses/programs counter displayed on the homepage stats bar.',
+    order: 3
   }
 ];
 
@@ -649,6 +681,150 @@ export const storageService = {
    */
   async resetSiteMediaItem(key, updatedBy = 'admin') {
     return this.updateSiteMediaItem(key, '', updatedBy);
+  },
+
+  // --- Global Site Statistics ---
+  async getSiteStats() {
+    let savedStatsMap = {};
+
+    if (isDatabaseConnected()) {
+      try {
+        const docs = await SiteStat.find().lean();
+        docs.forEach(doc => {
+          if (doc.key) {
+            savedStatsMap[doc.key] = doc;
+          }
+        });
+      } catch (err) {
+        console.warn('[Storage] Could not fetch site stats from MongoDB:', err.message);
+      }
+    }
+
+    if (Object.keys(savedStatsMap).length === 0) {
+      try {
+        if (fs.existsSync(STATS_FILE)) {
+          const fileData = JSON.parse(fs.readFileSync(STATS_FILE, 'utf-8'));
+          if (Array.isArray(fileData)) {
+            fileData.forEach(item => {
+              if (item.key) savedStatsMap[item.key] = item;
+            });
+          } else if (typeof fileData === 'object' && fileData !== null) {
+            savedStatsMap = fileData;
+          }
+        }
+      } catch (err) {
+        console.warn('[Storage] Could not read stats.json:', err.message);
+      }
+    }
+
+    const items = DEFAULT_SITE_STATS.map(def => {
+      const saved = savedStatsMap[def.key] || {};
+      const activeValue = (saved.value && String(saved.value).trim()) ? String(saved.value).trim() : def.defaultValue;
+      const activeLabel = (saved.label && String(saved.label).trim()) ? String(saved.label).trim() : def.defaultLabel;
+      const isCustom = activeValue !== def.defaultValue || activeLabel !== def.defaultLabel;
+
+      return {
+        key: def.key,
+        value: activeValue,
+        label: activeLabel,
+        defaultValue: def.defaultValue,
+        defaultLabel: def.defaultLabel,
+        description: def.description,
+        order: def.order,
+        isCustom,
+        updatedAt: saved.updatedAt || null,
+        updatedBy: saved.updatedBy || 'admin'
+      };
+    });
+
+    const map = {};
+    items.forEach(item => {
+      map[item.key] = {
+        value: item.value,
+        label: item.label
+      };
+    });
+
+    return { items, map };
+  },
+
+  async updateSiteStats(updates, updatedBy = 'admin') {
+    const allowedKeys = new Set(DEFAULT_SITE_STATS.map(s => s.key));
+    const current = await this.getSiteStats();
+    const currentByKey = Object.fromEntries(current.items.map(item => [item.key, item]));
+
+    let localExisting = {};
+    try {
+      if (fs.existsSync(STATS_FILE)) {
+        const parsed = JSON.parse(fs.readFileSync(STATS_FILE, 'utf-8'));
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          localExisting = parsed;
+        }
+      }
+    } catch (_) {
+      localExisting = {};
+    }
+
+    for (const entry of updates) {
+      const cleanKey = String(entry.key || '').trim().toLowerCase();
+      if (!allowedKeys.has(cleanKey)) continue;
+
+      const base = currentByKey[cleanKey] || DEFAULT_SITE_STATS.find(s => s.key === cleanKey);
+      const nextValue = entry.value !== undefined ? String(entry.value).trim() : base.value;
+      const nextLabel = entry.label !== undefined ? String(entry.label).trim() : base.label;
+
+      const payload = {
+        key: cleanKey,
+        value: nextValue || base.defaultValue,
+        label: nextLabel || base.defaultLabel,
+        order: base.order,
+        updatedAt: new Date(),
+        updatedBy: updatedBy || 'admin'
+      };
+
+      if (isDatabaseConnected()) {
+        try {
+          await SiteStat.findOneAndUpdate(
+            { key: cleanKey },
+            payload,
+            { upsert: true, new: true }
+          );
+        } catch (err) {
+          console.warn('[Storage] Failed to update site stat in MongoDB:', err.message);
+        }
+      }
+
+      localExisting[cleanKey] = payload;
+    }
+
+    try {
+      if (!fs.existsSync(DATA_DIR)) {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+      }
+      fs.writeFileSync(STATS_FILE, JSON.stringify(localExisting, null, 2), 'utf-8');
+    } catch (err) {
+      console.warn('[Storage] Failed to write stats.json:', err.message);
+    }
+
+    return this.getSiteStats();
+  },
+
+  async resetSiteStats(key = null, updatedBy = 'admin') {
+    const targets = key
+      ? DEFAULT_SITE_STATS.filter(s => s.key === String(key).trim().toLowerCase())
+      : DEFAULT_SITE_STATS;
+
+    if (targets.length === 0) {
+      return this.getSiteStats();
+    }
+
+    const resetPayloads = targets.map(def => ({
+      key: def.key,
+      value: def.defaultValue,
+      label: def.defaultLabel
+    }));
+
+    return this.updateSiteStats(resetPayloads, updatedBy);
   },
 
   // --- Academic Leadership ---
